@@ -205,7 +205,7 @@ func action(call func(string, map[string]string, time.Duration) (json.RawMessage
 		}
 		if s.Tailscale.AuthURL != "" {
 			_ = device.OpenURL(s.Tailscale.AuthURL)
-			fmt.Println("已在浏览器打开 Tailscale 登录页，登录完回来再点一次「操作」查看状态。")
+			fmt.Println("已在浏览器打开 Tailscale 登录页，在那里登录就行。")
 			fmt.Println()
 		}
 	}

@@ -231,7 +231,7 @@ func (d *daemon) watchLogin(ctx context.Context) {
 		if inf.State == "NeedsLogin" && inf.AuthURL != "" && inf.AuthURL != notified {
 			notified = inf.AuthURL
 			d.logf("tailscale needs login")
-			device.Notify("selfrc", "SelfRC 需要登录 Tailscale", "打开模块页面登录，或在 Magisk 里点 SelfRC 的「操作」按钮。")
+			device.Notify("selfrc", "SelfRC 需要登录 Tailscale", "在 SelfRC 的模块页面、「操作」按钮或被控端 App 里登录；狐狸面具重新装一次模块也会打开登录页。")
 		}
 		select {
 		case <-ctx.Done():
