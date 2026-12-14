@@ -1,0 +1,65 @@
+/* SelfRC 控制端 App：启动、登录 Tailscale、设备列表。
+   样式全部来自 app.css（素玻璃：真毛玻璃 + 连续圆角 + 同心），这里只补 App 自己的布局。 */
+:root { --sat: 0px; --sab: 0px; } /* 系统状态栏 / 导航栏高度，原生壳启动后写进来 */
+
+.v { display: none; }
+body[data-view="boot"] .v-boot,
+body[data-view="login"] .v-login,
+body[data-view="error"] .v-error { display: grid; }
+body[data-view="list"] .v-list { display: block; }
+
+.login { padding: calc(var(--sat) + 24px) calc(16px + env(safe-area-inset-right)) calc(var(--sab) + 24px) calc(16px + env(safe-area-inset-left)); }
+.toast { top: calc(var(--sat) + 12px); }
+
+/* 启动 */
+.boot { min-height: 100dvh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); display: grid; place-content: center; justify-items: center; gap: 26px; }
+.spin.ink { width: 20px; height: 20px; border-color: var(--fill-2); border-top-color: var(--ink); }
+
+/* 设备列表 */
+/* 左右安全区用 env()：iPhone Duo 合上时右边 84pt 是状态栏 + 摄像头一列，内容要在它左边居中（2026-12-12） */
+.app { max-width: calc(560px + env(safe-area-inset-left) + env(safe-area-inset-right)); margin: 0 auto;
+  padding: calc(var(--sat) + 4px) calc(16px + env(safe-area-inset-right)) calc(var(--sab) + 36px) calc(16px + env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 10px; height: 56px; }
+.top b { font-size: 17px; font-weight: 700; }
+.top .ibtn { margin-left: auto; background: var(--frost-bar); color: var(--ink); }
+.big { margin: 12px 4px 16px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+.sec { margin: 28px 0 8px 16px; font-size: 13px; color: var(--ink2); }
+
+.devs:empty { display: none; }
+/* 设备行：点行连接，点右边 ⓘ 打开这台的设置（和 iPhone 的无线局域网列表一样） */
+.devs .row { min-height: 74px; padding: 0 4px 0 0; gap: 0; transition: background .2s; }
+.devs .row:has(.hit:active) { background: var(--fill); }
+.devs .hit { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 74px; padding: 13px 6px 13px 16px; text-align: left; color: inherit; }
+.devs .info { color: var(--ink2); }
+.devs .info .i { width: 22px; height: 22px; }
+.devs .row + .row::before { left: 74px; }
+.devs .ri { --r: 12px; width: 44px; height: 44px; background: var(--fill); color: var(--ink); } /* 分组 26 − 内边距 14 → 12，同心 */
+.devs .ri .i { width: 24px; height: 24px; }
+.devs .t { flex: 1; min-width: 0; }
+.devs .name { display: block; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devs .sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+.devs .sub .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.devs .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mute); flex: none; }
+.devs .on .dot { background: var(--switch-on); box-shadow: 0 0 0 3px var(--ok-bg); }
+.devs .off .ri, .devs .off .name { opacity: .55; }
+.devs .row .spin { display: none; flex: none; }
+.devs .row.busy .spin { display: block; }
+
+.empty { padding: 30px 0 26px; text-align: center; font-size: 14px; color: var(--ink2); }
+.guide { margin-top: 14px; }
+.guide ol { display: grid; gap: 8px; margin: 12px 0 2px; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--ink2); }
+.guide b { color: var(--income-t); }
+
+.row.danger.armed { background: var(--bad-bg); }
+.row .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .val { color: var(--mute); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 不能叫 .v：.v 是上面的整页视图 */
+
+/* 单台设备的设置（底部弹层）：样式来自 app.css 的 .sheet / .group.inset / .seg / .sw */
+.sheet { bottom: calc(10px + max(var(--sab), env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(var(--sat), env(safe-area-inset-top)) - max(var(--sab), env(safe-area-inset-bottom)) - 20px); overscroll-behavior: contain; }
+.sheet .sheet-h h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .foot { margin: -6px 0 0; padding: 0 18px; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+.sheet .val { max-width: 62%; }
+.sheet .stack-14 { grid-template-columns: minmax(0, 1fr); } /* 320 宽的 iPhone SE：别让画质那排把弹层撑宽 */
+.sheet .seg button { min-width: 0; padding: 0 4px; }
+body.sheet-open { overflow: hidden; }

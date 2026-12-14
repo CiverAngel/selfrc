@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SelfRC 画风样稿</title>
+<script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}</script>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* ========== 材质：彩色环境底 + 真毛玻璃 ==========
+     毛玻璃要后面有颜色才看得出来：被控端 / 登录页垫一层柔和的彩色雾，
+     控制台垫的是手机画面本身放大模糊（像音乐播放页拿封面做背景）。 */
+  :root {
+    --amb:
+      radial-gradient(46% 34% at 8% 4%, rgba(96, 126, 255, .62), transparent 72%),
+      radial-gradient(44% 32% at 96% 12%, rgba(255, 146, 112, .58), transparent 72%),
+      radial-gradient(40% 30% at 70% 52%, rgba(255, 196, 92, .34), transparent 72%),
+      radial-gradient(50% 38% at 90% 94%, rgba(168, 116, 255, .52), transparent 72%),
+      radial-gradient(48% 38% at 4% 82%, rgba(64, 196, 172, .50), transparent 72%),
+      #eceef6;
+    --frost: linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .52));
+    --frost-bar: linear-gradient(180deg, rgba(255, 255, 255, .76), rgba(250, 250, 253, .60));
+    --frost-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), 0 0 0 .5px rgba(40, 40, 80, .07), 0 12px 32px -16px rgba(40, 40, 90, .32);
+    --frost-blur: blur(28px) saturate(200%);
+    --wash: rgba(246, 246, 250, .70);
+  }
+  html[data-theme="dark"] {
+    --amb:
+      radial-gradient(46% 34% at 8% 4%, rgba(72, 90, 255, .50), transparent 72%),
+      radial-gradient(44% 32% at 96% 12%, rgba(214, 78, 120, .36), transparent 72%),
+      radial-gradient(40% 30% at 70% 52%, rgba(200, 120, 40, .18), transparent 72%),
+      radial-gradient(50% 38% at 90% 94%, rgba(126, 70, 230, .42), transparent 72%),
+      radial-gradient(48% 38% at 4% 82%, rgba(24, 150, 150, .38), transparent 72%),
+      #0a0a10;
+    --frost: linear-gradient(180deg, rgba(58, 58, 70, .52), rgba(30, 30, 40, .44));
+    --frost-bar: linear-gradient(180deg, rgba(64, 64, 76, .68), rgba(36, 36, 46, .60));
+    --frost-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 0 0 .5px rgba(255, 255, 255, .07), 0 14px 34px -14px rgba(0, 0, 0, .72);
+    --wash: rgba(8, 8, 12, .40);
+  }
+  body { background: none; min-height: 100dvh; }
+  .amb { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .amb-mesh { background: var(--amb); }
+  html[data-view="console"] .amb-mesh { display: none; }
+  .amb-video { background: var(--console); }
+  .amb-video .fake { inset: -14%; filter: blur(64px) saturate(1.5); }
+  .amb-video::after { content: ""; position: absolute; inset: 0; background: var(--wash); }
+
+  .frost { position: relative; isolation: isolate; background: var(--frost); box-shadow: var(--frost-shadow); -webkit-backdrop-filter: var(--frost-blur); backdrop-filter: var(--frost-blur); }
+  .frost.bar { background: var(--frost-bar); }
+  .frost::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; corner-shape: inherit; padding: 1px; pointer-events: none; background: var(--rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .frost, .frost.bar { background: var(--card); } }
+  @media (prefers-reduced-transparency: reduce) {
+    .frost, .frost.bar { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .amb { display: none; }
+  }
+
+  /* ========== 圆角：苹果连续圆角（squircle）+ 同心 ==========
+     --r 是视觉半径。支持 corner-shape 的浏览器换成 squircle，
+     同样的半径 squircle 看着更方，所以放大 1.7 倍才和苹果的视觉大小一致。
+     同心：里面贴角的元素半径 = 外层半径 − 内边距。胶囊（按钮、分段、底栏）保持真圆。 */
+  .hero, .group, .m-kpis, .guide { --r: 26px; }
+  .note { --r: 18px; }
+  .panel { --r: 28px; }            /* 内边距 14 → 里面按键 14 */
+  .key { --r: 14px; }
+  .sheet, .l-card { --r: 38px; }   /* 弹层内边距 16 → 里面分组 22；登录卡内边距 22 → 输入框 16 */
+  .sheet .group { --r: 22px; }
+  .inp, .who { --r: 16px; }
+  .ri { --r: 8px; }
+  .logo { --r: 7.2px; } .logo.lg { --r: 12.6px; }  /* 图标比例：约 22.4% */
+  .screen { --r: 30px; }
+  .fake .app i, .fake .dock i { --r: 28%; }
+  .hero, .group, .m-kpis, .guide, .note, .panel, .key, .sheet, .l-card, .inp, .who, .ri, .logo, .screen, .fake .app i, .fake .dock i { border-radius: var(--r); }
+  @supports (corner-shape: squircle) {
+    .hero, .group, .m-kpis, .guide, .note, .panel, .key, .sheet, .l-card, .inp, .who, .ri, .logo, .screen, .fake .app i, .fake .dock i { corner-shape: squircle; border-radius: calc(var(--r) * 1.7); }
+  }
+
+  /* ========== 通用组件 ========== */
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3, p, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
+  [hidden] { display: none !important; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--fill); font-weight: 600; white-space: nowrap; transition: background .2s, transform .2s var(--ease); }
+  .btn:hover { background: var(--fill-2); } .btn:active { transform: scale(.97); }
+  .btn.pri { background: var(--pri); color: var(--pri-ink); } .btn.pri:hover { background: var(--pri-press); }
+  .btn.sm { min-height: 34px; padding: 0 14px; font-size: 13px; }
+  .btn.lg { min-height: 52px; font-size: 16px; }
+  .btn.block { width: 100%; }
+  .ibtn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink2); flex: none; transition: background .2s; }
+  .ibtn:hover { background: var(--fill); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--fill); color: var(--ink2); white-space: nowrap; }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip.plain::before { display: none; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); } .chip.info { background: var(--info-bg); color: var(--info); }
+  .seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--fill); max-width: 100%; }
+  .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .2s, color .2s; }
+  .seg button.on { background: var(--raise); color: var(--ink); box-shadow: var(--raise-shadow); }
+  .seg.full { display: flex; } .seg.full button { flex: 1; }
+  .inp { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; background: var(--fill); font-size: 16px; outline: 0; transition: background .2s, box-shadow .2s, border-color .2s; }
+  .inp::placeholder { color: var(--mute); }
+  .inp:focus { background: var(--card); border-color: var(--ink); box-shadow: 0 0 0 4px var(--focus-ring); }
+  .inp.pill { height: 44px; padding: 0 18px; font-size: 15px; border-radius: 999px; corner-shape: round; }
+  .note { display: flex; gap: 10px; align-items: flex-start; padding: 13px 16px; font-size: 13px; color: var(--ink2); }
+  .note.warn { color: var(--warn); }
+  .note.warn.frost { background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--frost); }
+  .note .i { width: 18px; height: 18px; margin-top: 1px; }
+  .sw { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; cursor: pointer; }
+  .sw input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  .sw span { position: absolute; inset: 0; border-radius: 999px; background: var(--switch-off); transition: background .2s; }
+  .sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
+  .sw input:checked + span { background: var(--switch-on); }
+  .sw input:checked + span::after { transform: translateX(18px); }
+  .sw input:focus-visible + span { box-shadow: 0 0 0 3px var(--focus-ring); }
+  .logo { display: grid; place-items: center; width: 32px; height: 32px; background: var(--pri); color: var(--pri-ink); box-shadow: 0 0 0 1px var(--logo-ring); flex: none; }
+  .logo .i { width: 19px; height: 19px; stroke-width: 2; }
+  .logo.lg { width: 56px; height: 56px; } .logo.lg .i { width: 30px; height: 30px; }
+  .theme-btn .i-sun, html[data-theme="dark"] .theme-btn .i-moon { display: none; }
+  html[data-theme="dark"] .theme-btn .i-sun { display: block; }
+  .mono { font-variant-numeric: tabular-nums; letter-spacing: -.005em; }
+
+  /* 分组列表 */
+  .glabel { padding: 0 18px; margin: 6px 0 -4px; font-size: 13px; color: var(--ink2); }
+  .group { overflow: hidden; }
+  .row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 18px; width: 100%; text-align: left; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 18px; right: 0; border-top: 1px solid var(--line); }
+  .row:has(.ri) + .row::before { left: 60px; }
+  .row .k { flex: 1; min-width: 0; font-size: 15px; }
+  .row .v { color: var(--mute); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row > .i { color: var(--mute); }
+  button.row:hover { background: var(--fill); }
+  .row.danger .k { color: var(--bad); }
+  .row .ri { display: grid; place-items: center; width: 30px; height: 30px; background: var(--fill); color: var(--ink2); flex: none; }
+  .row .ri .i { width: 18px; height: 18px; }
+
+  /* Toast */
+  .toast { position: fixed; left: 50%; top: 20px; z-index: 99; display: flex; align-items: center; gap: 10px; max-width: min(calc(100vw - 32px), 420px); min-height: 44px; padding: 10px 18px 10px 11px; border-radius: 999px; color: var(--ink); font-size: 14px; font-weight: 600; pointer-events: none; opacity: 0; transform: translate(-50%, -10px) scale(.97); transition: opacity .2s, transform .4s var(--ease); }
+  .toast.in { opacity: 1; transform: translate(-50%, 0); }
+  .toast .ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--mute); flex: none; }
+  .toast .ic svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .toast.ok .ic { background: var(--switch-on); } .toast.bad .ic { background: var(--badge-red); }
+
+  /* 悬浮玻璃底栏：胶囊 66 高、内边距 5 → 选中镜片 56 高胶囊（同心） */
+  .tabbar { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; height: 66px; padding: 5px; border-radius: 999px; display: flex; }
+  .tabbar button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 999px; color: var(--ink2); font-size: 11px; font-weight: 500; transition: background .25s; }
+  .tabbar button.on { background: var(--lens); color: var(--ink); font-weight: 700; }
+  .tabbar button.on .i { stroke-width: 2.1; }
+
+  /* 底部弹层 */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+  .sheet { position: fixed; z-index: 31; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; max-height: calc(100dvh - 90px); overflow: auto; padding: 8px 16px 16px; visibility: hidden; transform: translateY(calc(100% + 24px)); transition: transform .5s var(--ease), visibility .5s; }
+  .scrim.in { opacity: 1; visibility: visible; }
+  .sheet.in { visibility: visible; transform: none; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 10px; }
+  .sheet-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-left: 4px; }
+  .sheet-h h3 { font-size: 20px; font-weight: 700; }
+
+  /* 预览切换条（不属于产品） */
+  .demo-bar { position: fixed; z-index: 50; right: 12px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 5px; border-radius: 999px; }
+  html:not([data-view="agent"]) .v-agent, html:not([data-view="console"]) .v-console, html:not([data-view="login"]) .v-login { display: none !important; }
+
+  /* ========== 被控端（家里手机上的模块页面） ========== */
+  .agent { max-width: 480px; margin: 0 auto; padding: 8px 12px calc(104px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+  .a-top { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 6px; padding-right: 230px; }
+  .a-top b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .hero { padding: 20px 18px 18px; }
+  .hero-h { display: flex; align-items: center; gap: 10px; }
+  .hero-h h2 { font-size: 26px; font-weight: 700; letter-spacing: -.015em; }
+  .pulse { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--switch-on); flex: none; }
+  .pulse::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: var(--ok-bg); animation: ring 2.4s var(--ease) infinite; }
+  .pulse.off { background: var(--warn); } .pulse.off::after { background: var(--warn-bg); }
+  @keyframes ring { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+  /* 网址框：胶囊 48 高、内边距 6 → 复制按钮 36 高胶囊（同心） */
+  .url { display: flex; align-items: center; gap: 8px; margin-top: 16px; height: 48px; padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--fill); }
+  .url .i { color: var(--mute); width: 18px; height: 18px; }
+  .url b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .url .btn { min-height: 36px; background: var(--raise); box-shadow: var(--raise-shadow); }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 16px 2px 0; font-size: 14px; }
+  .facts dt { color: var(--mute); } .facts dd { margin: 0; text-align: right; color: var(--ink2); font-weight: 600; }
+  .login-box { display: grid; gap: 10px; margin-top: 18px; }
+  .m-kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); overflow: hidden; }
+  .m-kpi { padding: 13px 4px; text-align: center; } .m-kpi + .m-kpi { border-left: 1px solid var(--line); }
+  .m-kpi span { display: block; font-size: 12px; color: var(--mute); }
+  .m-kpi b { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; }
+  .m-kpi b small { font-size: 12px; font-weight: 600; color: var(--mute); margin-left: 1px; }
+  .log { display: grid; }
+  .log li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 18px; position: relative; }
+  .log li + li::before { content: ""; position: absolute; top: 0; left: 18px; right: 0; border-top: 1px solid var(--line); }
+  .log b { font-size: 14px; font-weight: 600; } .log small { grid-column: 1; font-size: 12px; color: var(--mute); }
+  .log .chip { grid-row: span 2; align-self: center; }
+  .guide { padding: 15px 18px; }
+  .guide summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .guide summary::-webkit-details-marker { display: none; }
+  .guide[open] summary .i { transform: rotate(180deg); }
+  .guide ol { margin-top: 10px; padding-left: 20px; list-style: decimal; color: var(--ink2); display: grid; gap: 6px; font-size: 14px; }
+  .guide b { color: var(--income-t); }
+
+  /* ========== 网页控制台 ========== */
+  .con { max-width: 1240px; margin: 0 auto; padding: 14px 16px 6px; display: grid; gap: 14px; }
+  /* 顶栏：胶囊 60 高、内边距 8 → 分段 44 高胶囊（同心） */
+  .c-head { display: flex; align-items: center; gap: 12px; height: 60px; padding: 8px 8px 8px 14px; border-radius: 999px; margin-right: 290px; }
+  .c-head .name { font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .c-head .chips { display: flex; gap: 6px; }
+  .c-head .seg { margin-left: auto; }
+  .c-body { display: grid; grid-template-columns: minmax(0,1fr) 360px; gap: 14px; align-items: start; }
+  .stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 6px 0 0; height: calc(100dvh - 102px); min-height: 520px; }
+  .screen { position: relative; flex: 1; min-height: 0; aspect-ratio: 9 / 20; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 34px 70px -26px rgba(0,0,0,.6), 0 8px 20px -10px rgba(0,0,0,.35); cursor: pointer; touch-action: none; user-select: none; }
+  .stage-foot { display: flex; align-items: center; gap: 14px; height: 32px; padding: 0 16px; border-radius: 999px; font-size: 12px; color: var(--ink2); }
+  .side { display: grid; gap: 12px; }
+  .panel { padding: 14px; }
+  .panel h3 { font-size: 16px; font-weight: 700; margin: 2px 4px 12px; display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .key { display: grid; justify-items: center; align-content: center; gap: 4px; height: 60px; background: var(--fill); color: var(--ink2); font-size: 12px; font-weight: 600; transition: background .2s, transform .2s var(--ease); }
+  .key:hover { background: var(--fill-2); } .key:active { transform: scale(.96); }
+  .key .i { color: var(--ink); }
+  .type-row { display: flex; gap: 8px; } .type-row .inp { flex: 1; }
+  .srow { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px; font-size: 15px; }
+  .srow span { flex: 1; } .srow + .srow { border-top: 1px solid var(--line); }
+  .stats { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; padding: 0 4px 2px; font-size: 14px; }
+  .stats dt { color: var(--mute); } .stats dd { margin: 0; text-align: right; font-weight: 600; color: var(--ink2); }
+  .tap { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(255,255,255,.35); box-shadow: 0 0 0 2px rgba(255,255,255,.7); pointer-events: none; animation: tap .5s var(--ease) forwards; }
+  @keyframes tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
+  .c-tabs { display: none; }
+  .c-mtop { display: none; }
+
+  /* 假的手机画面（只用于样稿，代表实时视频内容） */
+  .fake { position: absolute; inset: 0; display: flex; flex-direction: column; color: #fff; background: radial-gradient(120% 70% at 20% 0%, #6d83c9 0%, transparent 60%), radial-gradient(110% 80% at 100% 100%, #c0708a 0%, transparent 55%), linear-gradient(160deg, #3a4d7c, #182033); font-family: var(--font); }
+  .fake .sb { display: flex; justify-content: space-between; padding: 3.2% 7% 0; font-size: clamp(9px, 1.5vh, 13px); font-weight: 600; opacity: .95; }
+  .fake .clock { margin-top: 12%; text-align: center; font-size: clamp(34px, 7.5vh, 64px); font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+  .fake .date { text-align: center; font-size: clamp(10px, 1.7vh, 14px); opacity: .85; margin-top: 3%; }
+  .fake .grid { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6% 0; padding: 0 6%; }
+  .fake .app { display: grid; justify-items: center; gap: 6px; font-size: clamp(8px, 1.25vh, 11px); opacity: .95; }
+  .fake .app i { display: block; width: 58%; aspect-ratio: 1; background: var(--c); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  .fake .dock { margin: 8% 4% 5%; padding: 4% 4%; border-radius: 9vh; background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+  .fake .dock i { display: block; width: 58%; aspect-ratio: 1; background: var(--c); }
+  .fake .nav { height: 5px; width: 34%; margin: 0 auto 3%; border-radius: 3px; background: rgba(255,255,255,.75); }
+
+  /* ========== 登录页 ========== */
+  .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+  .l-card { width: min(400px, 100%); padding: 30px 22px 22px; display: grid; gap: 16px; }
+  .l-head { display: grid; justify-items: center; gap: 10px; margin-bottom: 4px; text-align: center; }
+  .l-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .l-head p { font-size: 14px; color: var(--mute); }
+  .f { display: grid; gap: 6px; } .f > span { font-size: 13px; font-weight: 600; color: var(--ink2); padding-left: 4px; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--fill); font-size: 13px; color: var(--ink2); }
+  .who .i { width: 18px; height: 18px; color: var(--ok); }
+
+  /* ---------- 手机宽度 ---------- */
+  @media (max-width: 760px) {
+    .a-top { padding-right: 6px; margin-top: 52px; }
+    .con { padding: 0 0 calc(92px + env(safe-area-inset-bottom)); gap: 0; }
+    .c-head, .side, .stage-foot { display: none; }
+    .c-mtop { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px; margin-top: 52px; }
+    .c-mtop b { font-size: 17px; font-weight: 700; } .c-mtop .chip { margin-left: auto; }
+    .c-mtop .chip { height: 28px; padding: 0 12px; background: linear-gradient(var(--ok-bg), var(--ok-bg)), var(--frost-bar); box-shadow: var(--frost-shadow); -webkit-backdrop-filter: var(--frost-blur); backdrop-filter: var(--frost-blur); }
+    .c-body { display: block; }
+    .stage { display: block; height: auto; min-height: 0; padding: 2px 12px 0; }
+    .screen { --r: 24px; flex: none; height: auto; width: min(100%, calc((100dvh - 214px) * 9 / 20)); margin: 0 auto; }
+    .c-tabs { display: flex; }
+    .demo-bar { left: 12px; right: 12px; justify-content: space-between; }
+  }
+  @media (min-width: 761px) and (max-width: 1023px) {
+    .c-body { grid-template-columns: minmax(0,1fr) 320px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 线条图标：24 网格、1.7 描边 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="3"/><path d="M10.5 17.6h3"/><path d="M3 9.5a9 9 0 0 1 2-3.6M21 9.5a9 9 0 0 0-2-3.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M16.5 4.5 7 12l9.5 7.5z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+  <symbol id="i-recent" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.6a7.5 7.5 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-volup" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-voldown" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15"/><path d="M4.5 19.5V15H9"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="i-status" viewBox="0 0 24 24"><path d="M3.5 12h3.5l2.5-6 5 12 2.5-6h3.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="3.5"/><path d="m10.5 12.5 8-8M16 7l2 2M14 9l1.5 1.5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+</svg>
+
+<!-- 环境底：被控端 / 登录页是彩色雾，控制台是手机画面放大模糊 -->
+<div class="amb amb-mesh" aria-hidden="true"></div>
+<div class="amb amb-video v-console" id="ambVideo" aria-hidden="true"></div>
+
+<!-- 预览切换条（只为看样子，不属于产品） -->
+<div class="demo-bar frost bar">
+  <div class="seg" id="viewSeg"><button data-v="agent" class="on">被控端</button><button data-v="console">控制台</button><button data-v="login">登录页</button></div>
+  <button class="ibtn theme-btn" id="themeBtn" aria-label="切换深色"><svg class="i i-moon"><use href="#i-moon"/></svg><svg class="i i-sun"><use href="#i-sun"/></svg></button>
+</div>
+
+<!-- ==================== 被控端：家里手机上的模块页面 ==================== -->
+<div class="agent v-agent">
+  <header class="a-top"><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><b>SelfRC</b></header>
+
+  <section data-tab="status" class="agent-page">
+    <div class="hero frost" id="heroOn">
+      <div class="hero-h"><span class="pulse"></span><h2>远控在线</h2><span class="chip ok" style="margin-left:auto">已登录 Tailscale</span></div>
+      <div class="url"><svg class="i"><use href="#i-link"/></svg><b class="mono">http://selfrc-k70/</b><button class="btn sm" id="copyUrl"><svg class="i s"><use href="#i-copy"/></svg>复制</button></div>
+      <dl class="facts">
+        <dt>设备名</dt><dd>selfrc-k70</dd>
+        <dt>Tailscale 地址</dt><dd class="mono">100.88.12.34</dd>
+        <dt>已运行</dt><dd class="mono">3 天 4 小时</dd>
+        <dt>上次有人连接</dt><dd>今天 14:02 · my-laptop</dd>
+      </dl>
+    </div>
+    <div class="hero frost" id="heroOff" hidden>
+      <div class="hero-h"><span class="pulse off"></span><h2>还没登录</h2><span class="chip warn" style="margin-left:auto">等待登录</span></div>
+      <div class="login-box">
+        <button class="btn pri lg block"><svg class="i"><use href="#i-key"/></svg>登录 Tailscale</button>
+        <button class="btn lg block">用认证密钥登录</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="m-kpis frost agent-page" data-tab="status">
+    <div class="m-kpi"><span>电量</span><b class="mono">86<small>%</small></b></div>
+    <div class="m-kpi"><span>充电</span><b>充电中</b></div>
+    <div class="m-kpi"><span>在看</span><b class="mono">1<small>人</small></b></div>
+    <div class="m-kpi"><span>画质</span><b class="mono">240p</b></div>
+  </section>
+
+  <div class="note warn frost agent-page" data-tab="status"><svg class="i"><use href="#i-info"/></svg><span>Tailscale 登录 168 天后过期，过期后在外面连不上。</span></div>
+
+  <section class="agent-page" data-tab="status" style="display:grid;gap:12px">
+    <p class="glabel">快捷操作</p>
+    <div class="group frost">
+      <button class="row" id="restartBtn"><span class="ri"><svg class="i"><use href="#i-refresh"/></svg></span><span class="k">重启远控服务</span><svg class="i s"><use href="#i-chev"/></svg></button>
+      <button class="row"><span class="ri"><svg class="i"><use href="#i-key"/></svg></span><span class="k">重置访问口令</span><svg class="i s"><use href="#i-chev"/></svg></button>
+    </div>
+  </section>
+
+  <section class="agent-page" data-tab="settings" hidden style="display:grid;gap:12px">
+    <p class="glabel">画面</p>
+    <div class="group frost">
+      <div class="row"><span class="k">默认画质</span><div class="seg" id="tierA"><button>120p</button><button class="on">240p</button><button>360p</button></div></div>
+      <div class="row"><span class="k">控制时熄灭手机屏幕</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+    </div>
+    <p class="glabel">运行</p>
+    <div class="group frost">
+      <div class="row"><span class="k">开机自动启动</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+      <div class="row"><span class="k">保持唤醒（防止断线）</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+      <div class="row"><span class="k">无人观看后停止录屏</span><span class="v">1 分钟</span><svg class="i s"><use href="#i-chev"/></svg></div>
+    </div>
+    <p class="glabel">账号</p>
+    <div class="group frost">
+      <div class="row"><span class="k">Tailscale 账号</span><span class="v">you@github</span></div>
+      <div class="row"><span class="k">只允许本账号的设备</span><span class="chip ok">已开启</span></div>
+      <button class="row danger"><span class="k">退出 Tailscale 登录</span></button>
+    </div>
+  </section>
+
+  <section class="agent-page" data-tab="log" hidden style="display:grid;gap:12px">
+    <p class="glabel">最近 3 天</p>
+    <ul class="group frost log">
+      <li><b>my-laptop 登录成功</b><span class="chip ok">成功</span><small class="mono">今天 14:02 · 直连</small></li>
+      <li><b>my-phone 开始控制</b><span class="chip info">控制</span><small class="mono">今天 09:15 · 中转 香港</small></li>
+      <li><b>my-phone 口令输错</b><span class="chip bad">失败</span><small class="mono">今天 09:14 · 还剩 4 次</small></li>
+      <li><b>网络断开，已自动重连</b><span class="chip plain">系统</span><small class="mono">昨天 23:40 · 用时 6 秒</small></li>
+    </ul>
+  </section>
+
+  <details class="guide frost agent-page" data-tab="status" id="guide">
+    <summary>说明<svg class="i s"><use href="#i-down"/></svg></summary>
+    <ol>
+      <li>在外面打开上面的网址就能看屏幕、点屏幕，<b>只有登录同一个 Tailscale 账号的设备才能打开</b>。</li>
+      <li>开机后自动启动，断网后自动重连，不需要打开任何 App，也不会出现 VPN 图标。</li>
+      <li>到 Tailscale 管理后台给这台手机<b>关闭密钥过期</b>，不然半年后会掉线。</li>
+    </ol>
+  </details>
+</div>
+
+<nav class="tabbar frost bar v-agent" id="agentTabs">
+  <button class="on" data-t="status"><svg class="i"><use href="#i-status"/></svg>状态</button>
+  <button data-t="settings"><svg class="i"><use href="#i-gear"/></svg>设置</button>
+  <button data-t="log"><svg class="i"><use href="#i-list"/></svg>记录</button>
+  <button data-t="guide"><svg class="i"><use href="#i-info"/></svg>说明</button>
+</nav>
+
+<!-- ==================== 网页控制台 ==================== -->
+<div class="con v-console">
+  <header class="c-head frost">
+    <span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><span class="name">家里的手机</span>
+    <div class="chips"><span class="chip ok">直连 · 23 ms</span><span class="chip plain mono">电量 86% · 充电中</span></div>
+    <div class="seg tierSeg"><button>120p</button><button class="on">240p</button><button>360p</button></div>
+  </header>
+  <div class="c-mtop"><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><b>家里的手机</b><span class="chip ok">直连 · 23 ms</span></div>
+
+  <div class="c-body">
+    <div class="stage">
+      <div class="screen" id="screen">
+        <div class="fake" aria-label="手机实时画面（样稿）">
+          <div class="sb"><span class="mono">14:32</span><span class="mono">86%</span></div>
+          <div class="clock mono">14:32</div>
+          <div class="date">12月11日 星期五</div>
+          <div class="grid">
+            <span class="app"><i style="--c:#f2b13d"></i>相册</span><span class="app"><i style="--c:#4fb37c"></i>消息</span><span class="app"><i style="--c:#5a8dee"></i>地图</span><span class="app"><i style="--c:#e8685a"></i>音乐</span>
+            <span class="app"><i style="--c:#8c7ae6"></i>日历</span><span class="app"><i style="--c:#40b8c9"></i>天气</span><span class="app"><i style="--c:#9aa3b5"></i>设置</span><span class="app"><i style="--c:#e98ac2"></i>相机</span>
+          </div>
+          <div class="dock"><i style="--c:#4fb37c"></i><i style="--c:#5a8dee"></i><i style="--c:#f2b13d"></i><i style="--c:#e8685a"></i></div>
+          <div class="nav"></div>
+        </div>
+      </div>
+      <div class="stage-foot frost bar mono"><span>240 × 536</span><span>24 帧/秒</span><span>310 kbps</span></div>
+    </div>
+
+    <aside class="side">
+      <section class="panel frost">
+        <h3>按键</h3>
+        <div class="keys">
+          <button class="key"><svg class="i"><use href="#i-back"/></svg>返回</button>
+          <button class="key"><svg class="i"><use href="#i-home"/></svg>主页</button>
+          <button class="key"><svg class="i"><use href="#i-recent"/></svg>多任务</button>
+          <button class="key"><svg class="i"><use href="#i-power"/></svg>电源</button>
+          <button class="key"><svg class="i"><use href="#i-unlock"/></svg>亮屏解锁</button>
+          <button class="key"><svg class="i"><use href="#i-bell"/></svg>通知栏</button>
+          <button class="key"><svg class="i"><use href="#i-volup"/></svg>音量加</button>
+          <button class="key"><svg class="i"><use href="#i-voldown"/></svg>音量减</button>
+          <button class="key"><svg class="i"><use href="#i-rotate"/></svg>旋转</button>
+        </div>
+      </section>
+      <section class="panel frost">
+        <h3>输入文字</h3>
+        <div class="type-row"><input class="inp pill" placeholder="发到手机当前输入框"><button class="btn pri" id="sendBtn">发送</button></div>
+      </section>
+      <section class="panel frost">
+        <h3>屏幕</h3>
+        <div class="srow"><span>熄灭手机屏幕</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+        <div class="srow"><span>显示点击位置</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+      </section>
+      <section class="panel frost">
+        <h3>本次连接<button class="btn sm">退出</button></h3>
+        <dl class="stats"><dt>从这台设备</dt><dd>my-laptop</dd><dt>已连接</dt><dd class="mono">12 分钟</dd></dl>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<nav class="tabbar c-tabs frost bar v-console">
+  <button><svg class="i"><use href="#i-back"/></svg>返回</button>
+  <button><svg class="i"><use href="#i-home"/></svg>主页</button>
+  <button><svg class="i"><use href="#i-recent"/></svg>多任务</button>
+  <button id="moreBtn"><svg class="i"><use href="#i-more"/></svg>更多</button>
+</nav>
+<div class="scrim v-console" id="scrim"></div>
+<div class="sheet frost bar v-console" id="sheet" role="dialog" aria-label="更多">
+  <div class="grab"></div>
+  <div class="sheet-h"><h3>更多</h3><button class="btn sm" id="sheetClose">关闭</button></div>
+  <div style="display:grid;gap:14px">
+    <div class="seg full tierSeg"><button>120p</button><button class="on">240p</button><button>360p</button></div>
+    <div class="keys">
+      <button class="key"><svg class="i"><use href="#i-power"/></svg>电源</button>
+      <button class="key"><svg class="i"><use href="#i-unlock"/></svg>亮屏解锁</button>
+      <button class="key"><svg class="i"><use href="#i-bell"/></svg>通知栏</button>
+      <button class="key"><svg class="i"><use href="#i-volup"/></svg>音量加</button>
+      <button class="key"><svg class="i"><use href="#i-voldown"/></svg>音量减</button>
+      <button class="key"><svg class="i"><use href="#i-keyboard"/></svg>输入文字</button>
+    </div>
+    <div class="group" style="background:var(--fill)">
+      <div class="row"><span class="k">熄灭手机屏幕</span><label class="sw"><input type="checkbox" checked><span></span></label></div>
+      <div class="row"><span class="k">线路</span><span class="v">直连 · 23 ms</span></div>
+      <div class="row"><span class="k">电量</span><span class="v mono">86% · 充电中</span></div>
+      <button class="row danger"><span class="k">退出</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 登录页 ==================== -->
+<div class="login v-login">
+  <div class="l-card frost">
+    <div class="l-head">
+      <span class="logo lg"><svg class="i"><use href="#i-logo"/></svg></span>
+      <h1>家里的手机</h1>
+      <p>输入访问口令后开始控制</p>
+    </div>
+    <div class="who"><svg class="i"><use href="#i-shield"/></svg><span>已确认是你的设备：my-laptop</span></div>
+    <label class="f"><span>访问口令</span><input class="inp" type="password" placeholder="输入口令" id="pass"></label>
+    <button class="btn pri lg block" id="enterBtn">进入</button>
+  </div>
+</div>
+
+<div class="toast frost bar" id="toast"><span class="ic"></span><span class="tx"></span></div>
+
+<script>
+  var root = document.documentElement;
+  root.dataset.view = "agent";
+  // 控制台背景：手机画面放大模糊（正式版每 0.5 秒从视频截一帧小图）
+  var ambFake = document.querySelector("#screen .fake").cloneNode(true);
+  ambFake.removeAttribute("aria-label");
+  document.getElementById("ambVideo").appendChild(ambFake);
+  document.getElementById("themeBtn").onclick = function () {
+    var d = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = d;
+    try { localStorage.setItem("theme", d); } catch (e) {}
+  };
+  document.querySelectorAll("#viewSeg button").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll("#viewSeg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      root.dataset.view = b.dataset.v; scrollTo(0, 0);
+    };
+  });
+  document.querySelectorAll(".seg:not(#viewSeg)").forEach(function (s) {
+    s.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      document.querySelectorAll(s.classList.contains("tierSeg") ? ".tierSeg" : "#" + s.id).forEach(function (g) {
+        Array.prototype.forEach.call(g.children, function (x, i) { x.classList.toggle("on", i === Array.prototype.indexOf.call(s.children, b)); });
+      });
+    });
+  });
+  // 被控端页签
+  document.querySelectorAll("#agentTabs button").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll("#agentTabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      var t = b.dataset.t === "guide" ? "status" : b.dataset.t;
+      document.querySelectorAll(".agent-page").forEach(function (p) { p.hidden = p.dataset.tab !== t; });
+      if (b.dataset.t === "guide") { var g = document.getElementById("guide"); g.open = true; g.scrollIntoView({ behavior: "smooth" }); }
+      else scrollTo(0, 0);
+    };
+  });
+  // Toast
+  var toastT;
+  function toast(text, kind) {
+    var t = document.getElementById("toast");
+    t.className = "toast frost bar " + (kind || "");
+    t.querySelector(".ic").innerHTML = kind === "bad"
+      ? '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    t.querySelector(".tx").textContent = text;
+    requestAnimationFrame(function () { t.classList.add("in"); });
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("in"); }, 2200);
+  }
+  document.getElementById("copyUrl").onclick = function () { toast("网址已复制", "ok"); };
+  document.getElementById("restartBtn").onclick = function () { toast("远控服务已重启", "ok"); };
+  document.getElementById("sendBtn").onclick = function () { toast("已发送到手机", "ok"); };
+  document.getElementById("enterBtn").onclick = function () { toast("口令不对，还能再试 4 次", "bad"); };
+  // 演示：点 Logo 切换「已登录 / 未登录」
+  document.querySelector(".a-top .logo").onclick = function () {
+    var on = document.getElementById("heroOn"), off = document.getElementById("heroOff");
+    on.hidden = !on.hidden; off.hidden = !off.hidden;
+  };
+  // 点击位置反馈
+  document.getElementById("screen").addEventListener("pointerdown", function (e) {
+    var r = this.getBoundingClientRect(), d = document.createElement("i");
+    d.className = "tap"; d.style.left = (e.clientX - r.left) + "px"; d.style.top = (e.clientY - r.top) + "px";
+    this.appendChild(d); setTimeout(function () { d.remove(); }, 520);
+  });
+  // 更多弹层
+  var sheet = document.getElementById("sheet"), scrim = document.getElementById("scrim");
+  function setSheet(o) { sheet.classList.toggle("in", o); scrim.classList.toggle("in", o); }
+  document.getElementById("moreBtn").onclick = function () { setSheet(true); };
+  document.getElementById("sheetClose").onclick = scrim.onclick = function () { setSheet(false); };
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# No Mac? Let GitHub build the IPA on its macOS runners.
+# 1. Put this project in a GitHub repository (it is the repo root; public
+#    repositories get the macOS runners for free).
+# 2. Copy this file to .github/workflows/ios.yml and push.
+# 3. GitHub -> Actions -> "iOS IPA" -> Run workflow; download the artifact.
+name: iOS IPA
+on: workflow_dispatch
+jobs:
+  ipa:
+    # Xcode 27.1+ (iOS 27.1 SDK) or the iPhone Duo letterboxes the app;
+    # only GitHub's xcode-27 image has it (a preview image: may queue a while).
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: brew install xcodegen
+      - run: sh controller/ios/select_xcode.sh 27.1
+      - run: sh controller/ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SelfRC-Controller-iOS
+          path: dist/SelfRC-Controller-iOS-*.ipa

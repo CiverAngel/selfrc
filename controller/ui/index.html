@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SelfRC</title>
+<script src="theme.js"></script>
+<script src="squircle.js" defer></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body data-view="boot">
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="3"/><path d="M10.5 17.6h3"/><path d="M3 9.5a9 9 0 0 1 2-3.6M21 9.5a9 9 0 0 0-2-3.6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="3"/><path d="M10.5 17.6h3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.4 7.4 0 0 1 14.4 0"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14"/><path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.4"/><path d="M12 7.6v.2"/></symbol>
+</svg>
+
+<div class="amb amb-mesh" aria-hidden="true"></div>
+
+<!-- 启动中 -->
+<main class="v v-boot">
+  <div class="boot">
+    <span class="logo lg"><svg class="i"><use href="#i-logo"/></svg></span>
+    <span class="spin ink" aria-label="正在启动"></span>
+  </div>
+</main>
+
+<!-- 登录 Tailscale -->
+<main class="v v-login login">
+  <section class="l-card frost">
+    <div class="l-head">
+      <span class="logo lg"><svg class="i"><use href="#i-logo"/></svg></span>
+      <h1>登录 Tailscale</h1>
+      <p>用家里那台手机登录的同一个账号，登录后你的设备会自动出现。</p>
+    </div>
+    <div class="who"><svg class="i"><use href="#i-shield"/></svg><span>只在你自己的设备之间加密直连</span></div>
+    <button class="btn pri lg block" id="loginBtn" type="button" disabled>正在准备…</button>
+    <p class="center-note" id="loginHint" hidden>在浏览器里登录完回到这里，会自动继续。</p>
+  </section>
+</main>
+
+<!-- 设备列表 -->
+<main class="v v-list app">
+  <header class="top">
+    <span class="logo"><svg class="i"><use href="#i-logo"/></svg></span>
+    <b>SelfRC</b>
+    <button class="ibtn theme-btn frost" type="button" aria-label="切换深色"><svg class="i i-moon"><use href="#i-moon"/></svg><svg class="i i-sun"><use href="#i-sun"/></svg></button>
+  </header>
+
+  <h1 class="big">我的设备</h1>
+
+  <div class="group frost devs" id="devs" role="list"></div>
+  <p class="empty" id="empty" hidden>还没有设备</p>
+
+  <details class="guide frost" id="guide">
+    <summary>怎么添加设备<svg class="i s"><use href="#i-down"/></svg></summary>
+    <ol>
+      <li>在要被控制的手机上刷入 SelfRC 模块（Magisk、KernelSU、APatch 都可以）。</li>
+      <li>在模块页面登录 Tailscale，用和这里<b>同一个账号</b>。</li>
+      <li>回到这里，它会自动出现在列表里，点一下就能看画面。</li>
+    </ol>
+  </details>
+
+  <p class="sec">账号</p>
+  <div class="group frost">
+    <div class="row"><span class="ri"><svg class="i"><use href="#i-person"/></svg></span><span class="k" id="user">—</span></div>
+    <button class="row danger" id="logoutBtn" type="button"><span class="ri"><svg class="i"><use href="#i-out"/></svg></span><span class="k">退出登录</span></button>
+  </div>
+
+  <p class="sec">关于</p>
+  <div class="group frost">
+    <div class="row"><span class="ri"><svg class="i"><use href="#i-logo"/></svg></span><span class="k">SelfRC 控制端</span><span class="val mono" id="appVer">—</span></div>
+  </div>
+</main>
+
+<!-- 单台设备的设置：备注、连接时熄屏、默认画质、显示点击位置、版本 -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet frost bar" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="grab" id="grab"></div>
+  <div class="sheet-h" id="sheetHead"><h3 id="sTitle">设备</h3><button class="btn sm" id="sheetDone" type="button">完成</button></div>
+  <div class="stack-14">
+    <p class="glabel">备注</p>
+    <input class="inp" id="sNote" maxlength="24" enterkeyhint="done" autocomplete="off" aria-label="备注">
+
+    <p class="glabel">连上时</p>
+    <div class="group inset">
+      <div class="row"><span class="k">熄灭手机屏幕</span><label class="sw"><input type="checkbox" id="sOff"><span></span></label></div>
+      <div class="row"><span class="k">显示点击位置</span><label class="sw"><input type="checkbox" id="sTaps"><span></span></label></div>
+    </div>
+
+    <p class="glabel">默认画质</p>
+    <div class="seg full" id="sTier" role="group" aria-label="默认画质"><button type="button" data-v="120">120p</button><button type="button" data-v="240">240p</button><button type="button" data-v="360">360p</button><button type="button" data-v="480">480p</button><button type="button" data-v="720">720p</button></div>
+    <p class="foot">点进去就用这些，画面里随时还能改。</p>
+
+    <p class="glabel">关于这台手机</p>
+    <div class="group inset">
+      <div class="row"><span class="k">型号</span><span class="val" id="sModel">—</span></div>
+      <div class="row"><span class="k">远控模块</span><span class="val mono" id="sVer">—</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 出错 -->
+<main class="v v-error login">
+  <section class="l-card frost">
+    <div class="l-head">
+      <span class="logo lg"><svg class="i"><use href="#i-logo"/></svg></span>
+      <h1>没能启动</h1>
+      <p id="errText">—</p>
+    </div>
+    <button class="btn pri lg block" id="retryBtn" type="button">重试</button>
+  </section>
+</main>
+
+<div class="toast frost bar" id="toast" role="status" aria-live="polite"><span class="ic"></span><span class="tx"></span></div>
+<script src="ui.js"></script>
+</body>
+</html>

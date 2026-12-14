@@ -1,0 +1,31 @@
+# Build output: binaries go to GitHub Releases, not into the repository.
+/dist/
+*.apk
+*.ipa
+*.aar
+*.xcframework/
+
+# iOS: build.sh stages files here; xcodegen generates the project.
+/controller/ios/build/
+/controller/ios/SelfRC.xcodeproj/
+
+# Tooling
+/tools/webkit/node_modules/
+__pycache__/
+*.pyc
+
+# Signing keys and secrets (the build scripts keep them in ~/.selfrc/).
+*.keystore
+*.jks
+*.pass
+*.p12
+*.mobileprovision
+.env
+
+# Local notes and editor / assistant settings
+/交接-给下一位.md
+/.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

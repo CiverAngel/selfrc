@@ -1,0 +1,36 @@
+# XcodeGen spec. `xcodegen generate` (build.sh runs it) turns this into
+# SelfRC.xcodeproj; the .xcodeproj is generated, don't edit or commit it.
+name: SelfRC
+options:
+  bundleIdPrefix: com.selfrc
+  deploymentTarget:
+    iOS: "16.4" # video: ManagedMediaSource (iOS 17.1+) or else WebCodecs (iOS 16.4+), see console.js
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    MARKETING_VERSION: "0.1.7"
+    CURRENT_PROJECT_VERSION: "8"
+    SWIFT_VERSION: "5.0"
+targets:
+  SelfRC:
+    type: application
+    platform: iOS
+    sources:
+      - path: SelfRC
+      - path: build/ui # staged by build.sh: controller/ui + app.css, theme.js, squircle.js
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: build/SelfrcCore.xcframework # gomobile output, a static framework
+        embed: false
+      - sdk: libresolv.tbd # Go's DNS code on iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.selfrc.app
+        PRODUCT_NAME: SelfRC
+        INFOPLIST_FILE: SelfRC/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        DEAD_CODE_STRIPPING: YES

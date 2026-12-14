@@ -1,0 +1,15 @@
+# Store text with LF line endings in the repository.
+* text=auto
+*.sh text eol=lf
+module/** text eol=lf
+
+# Binaries
+*.png binary
+*.jpg binary
+third_party/scrcpy/scrcpy-server-* binary
+
+# Generated or recorded: keep them out of diffs and language stats.
+tools/ioscheck/fixture.json -diff linguist-generated
+internal/web/static/app.css linguist-generated
+module/webroot/theme.js linguist-generated
+THIRD_PARTY_NOTICES.txt linguist-generated
