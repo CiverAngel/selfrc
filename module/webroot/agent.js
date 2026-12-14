@@ -266,11 +266,15 @@
     });
     if (!key) return;
     if (!/^tskey-[A-Za-z0-9_-]+$/.test(key)) { toast("这不像 Tailscale 的认证密钥", "bad"); return; }
+    // The answer can take a while on a slow network: say so meanwhile.
+    showHero("heroWait");
+    $("waitTitle").textContent = "正在登录";
+    $("waitText").textContent = "正在用认证密钥登录 Tailscale，网络慢的话要十几秒。";
     try {
-      await run("login --authkey " + q(key));
-      toast("正在登录", "ok");
+      const out = await run("login --authkey " + q(key));
+      toast(/已登录/.test(out) ? "已登录 Tailscale" : "还在登录，稍等一会", "ok");
     } catch (err) { toast(err.message, "bad"); }
-    setTimeout(refresh, 1500);
+    refresh();
   };
 
   $("startBtn").onclick = (e) => busy(e.currentTarget, (async () => {

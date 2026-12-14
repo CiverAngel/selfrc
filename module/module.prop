@@ -1,6 +1,6 @@
 id=selfrc
 name=SelfRC 远控被控端
-version=v0.1.14
-versionCode=15
+version=v0.1.15
+versionCode=16
 author=selfrc
 description=在外面用浏览器看、点家里这台手机。内置 Tailscale（不开 VPN、不用装 App），开机自启，断网自动重连。

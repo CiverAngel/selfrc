@@ -147,7 +147,9 @@ func runDaemon(args []string) int {
 		}
 		logf("DEV MODE: console on %s without Tailscale", *dev)
 	} else {
-		n, err := node.Start(ctx, node.Config{Dir: filepath.Join(*dir, "tailscale"), Hostname: d.hostname(), Logf: logf})
+		// `touch <dir>/tslog` (and restart) to see Tailscale's own log too.
+		_, dbgErr := os.Stat(filepath.Join(*dir, "tslog"))
+		n, err := node.Start(ctx, node.Config{Dir: filepath.Join(*dir, "tailscale"), Hostname: d.hostname(), Logf: logf, Debug: dbgErr == nil})
 		if err != nil {
 			logf("%v", err)
 			return 1

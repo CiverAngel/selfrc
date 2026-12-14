@@ -55,7 +55,7 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 1. 在 [Releases](../../releases) 下载被控端，二选一：
    - 模块 `SelfRC-v*.zip`：在 root 工具里“从本地安装模块”，装完马上启动，不用重启手机；
    - App「小豆爱控」`SelfRC-Agent-v*.apk`：像普通 App 一样安装，给它 root 权限后打开，它会自己装好并启动服务，不用刷模块。
-2. 登录你的 Tailscale 账号：装模块时会顺手打开登录页；以后也可以在模块页面（KernelSU / APatch）、「操作」按钮（Magisk）或「小豆爱控」App 里登录。
+2. 登录你的 Tailscale 账号：装模块时会顺手打开登录页；以后也可以在模块页面（KernelSU / APatch）、「操作」按钮（Magisk）或「小豆爱控」App 里登录。设备多、或者账号登录麻烦，也可以用 Tailscale 的认证密钥登录（见使用说明）。
 3. 到 Tailscale 管理后台，给这台手机关掉 **Key expiry**，免得半年后掉线。
 4. 外面的手机装控制端 App，登录同一个 Tailscale 账号，点设备。
 5. 第一次打开时设一个访问口令（至少 6 位），之后就能控制了。

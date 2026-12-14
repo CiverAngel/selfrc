@@ -31,6 +31,9 @@ type Config struct {
 	Hostname string
 	AuthKey  string // optional; only used for the first login
 	Logf     func(format string, args ...any)
+	// Debug also sends Tailscale's own detailed log (control, DERP, keys)
+	// to Logf. Off normally: it is very chatty.
+	Debug bool
 }
 
 // Node wraps the tsnet server.
@@ -70,6 +73,9 @@ func Start(ctx context.Context, cfg Config) (*Node, error) {
 				cfg.Logf("tailscale: "+format, args...)
 			}
 		},
+	}
+	if cfg.Debug {
+		srv.Logf = func(format string, args ...any) { cfg.Logf("ts: "+format, args...) }
 	}
 	if err := srv.Start(); err != nil {
 		return nil, fmt.Errorf("tailscale start: %w", err)
@@ -360,12 +366,51 @@ func (n *Node) Login(ctx context.Context, authKey string) error {
 	}
 	prefs.WantRunning = true
 	if authKey != "" {
-		return n.lc.Start(ctx, ipn.Options{AuthKey: authKey, UpdatePrefs: prefs})
+		return n.loginWithKey(ctx, authKey, prefs)
 	}
 	if _, err := n.lc.EditPrefs(ctx, &ipn.MaskedPrefs{Prefs: ipn.Prefs{WantRunning: true}, WantRunningSet: true}); err != nil {
 		return err
 	}
 	return n.lc.StartLoginInteractive(ctx)
+}
+
+// keyLoginWait is how long loginWithKey waits for control to answer.
+const keyLoginWait = 15 * time.Second
+
+// loginWithKey logs in with an auth key the way `tailscale up --auth-key`
+// does: Start only hands the key over, and a device without a node key then
+// sits in NeedsLogin; StartLoginInteractive makes control register it, with
+// the key instead of a login page. It returns once the device is running,
+// with control's own message when the key is refused, or nil after
+// keyLoginWait (a slow network may still finish later).
+func (n *Node) loginWithKey(ctx context.Context, key string, prefs *ipn.Prefs) error {
+	wctx, cancel := context.WithTimeout(ctx, keyLoginWait)
+	defer cancel()
+	// Watch first so the outcome can't slip past.
+	w, err := n.lc.WatchIPNBus(wctx, 0)
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	if err := n.lc.Start(ctx, ipn.Options{AuthKey: key, UpdatePrefs: prefs}); err != nil {
+		return err
+	}
+	if err := n.lc.StartLoginInteractive(ctx); err != nil {
+		return err
+	}
+	for {
+		nt, err := w.Next()
+		if err != nil {
+			return nil // timed out: still trying
+		}
+		if nt.ErrMessage != nil {
+			return fmt.Errorf("认证密钥登录失败：%s（看看密钥是否复制完整、是否过期或已删除）", *nt.ErrMessage)
+		}
+		if nt.State != nil && *nt.State == ipn.Running {
+			n.refresh(ctx)
+			return nil
+		}
+	}
 }
 
 // Logout removes this device from the tailnet.
