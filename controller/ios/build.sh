@@ -26,7 +26,7 @@ go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 PATH="$(go env GOPATH)/bin:$PATH"
 gomobile init
 rm -rf "$BUILD/SelfrcCore.xcframework"
-gomobile bind -target=ios,iossimulator -iosversion=16.4 -tags ts_omit_logtail -ldflags="-s -w" \
+gomobile bind -target=ios,iossimulator -iosversion=16.4 -tags ts_omit_logtail -ldflags="-s -w" -trimpath \
   -o "$BUILD/SelfrcCore.xcframework" ./controller/core
 
 # 2. App pages: the same set the Android build packs (controller/android/build.py).

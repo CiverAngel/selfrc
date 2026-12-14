@@ -80,7 +80,7 @@ def build_core():
     env["JAVA_TOOL_OPTIONS"] = "-Dfile.encoding=UTF-8"  # gobind copies Go comments into Java
     os.makedirs(os.path.dirname(AAR), exist_ok=True)
     sh("gomobile", "bind", "-target=android/arm64", "-androidapi", "26", "-tags", "ts_omit_logtail",
-       "-ldflags=-s -w", "-javapkg", "com.selfrc", "-o", AAR, "./controller/core", env=env, cwd=ROOT)
+       "-ldflags=-s -w", "-trimpath", "-javapkg", "com.selfrc", "-o", AAR, "./controller/core", env=env, cwd=ROOT)
 
 
 def main():
