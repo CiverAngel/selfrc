@@ -30,11 +30,13 @@
 | 有 | `sh controller/ios/build.sh`（要先装 **Xcode 27.1+**、Go、`brew install xcodegen`；SDK 低于 iOS 27.1 会直接报错，`SELFRC_ALLOW_OLD_SDK=1` 可以强行编，但不能发给用户） | 同上 |
 
 云端编译（`tools/ios_cloud_build.sh [ipa|check|both]`，默认 `ipa`）：
-- 把 iOS 需要的代码同步到 `dist/ios-ci`。这是另一个 GitHub 仓库（比如 `你的账号/selfrc-ios-build`）的本地副本，要先自己建好并 clone 到这里，只放 iOS 编译和审核需要的文件（Go 核心、App 页面、iOS 壳、控制台网页、`tools/ioscheck`），项目其它部分不上传。
+- 直接在本项目自己的 GitHub 仓库里跑（仓库取自 `git remote get-url origin`，也可以设 `SELFRC_GH_REPO=账号/仓库名`）。公开仓库用 GitHub 的 Mac 机器不收费。
+- 云端编的是 **GitHub 上**的代码：先提交并推送。有没提交的改动、或者本地提交还没推上去，脚本会直接报错停下。
+- 不用脚本也行：在 GitHub 网页的 Actions 里选「iOS IPA」或「iOS check」→ Run workflow，跑完在页面底部下载产物。
 - `ipa`：触发 `.github/workflows/ios.yml`（GitHub 的 `xcode-27` 机器，`select_xcode.sh` 选 27.1 以上），大约 5–15 分钟后把 IPA 下载回 `dist/`。`xcode-27` 还是预览版镜像，有时要排队。
 - `check`：触发 `.github/workflows/ioscheck.yml`（两个任务跑 `check.sh`，见下一节），结果下载到 `dist/ioscheck-ci-<编号>/ioscheck-duo/` 和 `.../ioscheck-old/`。
 - `both`：两个一起跑。
-- `tools/ioscheck/fixture.json` 是手机画面的录像，会一起上传。换样本前先用 `node tools/webkit/harness_chrome.mjs <目录> --frames` 逐帧看一遍有没有个人信息。
+- `tools/ioscheck/fixture.json` 是手机画面的录像，在公开仓库里谁都能看到。换样本前先用 `node tools/webkit/harness_chrome.mjs <目录> --frames` 逐帧看一遍有没有个人信息。
 - 要准备：
   - GitHub CLI：`gh` 在 PATH 里，或者放在 `%USERPROFILE%\.selfrc\gh\bin\gh.exe`；要登录，权限 repo + workflow。
   - 代理：需要时设 `HTTPS_PROXY`，或者写在 `~/.selfrc/proxy` 里（一行，比如 `http://127.0.0.1:7890`）。
@@ -70,11 +72,11 @@
 | `SelfRC/Assets.xcassets` | 图标由 `python -I tools/make_ios_icon.py` 生成，和安卓图标、网页 Logo 是同一个图形；`LaunchBg` 是启动底色 |
 | `project.yml` | XcodeGen 工程描述。`SelfRC.xcodeproj` 由它生成，不要手改，也不要提交 |
 | `build.sh` | Mac 上一键编译：gomobile 生成 xcframework → 打包页面 → xcodegen → xcodebuild → 打成 IPA |
-| `github-actions-ios.yml` | 云端编译用的 workflow（会被复制到 `dist/ios-ci/.github/workflows/ios.yml`） |
+| `../../.github/workflows/ios.yml` | 云端编译用的 workflow |
 | `check.sh` | 模拟器审核（上一节），`PROFILE=duo` / `old` |
 | `select_xcode.sh` | 选机器上最新的 Xcode，低于 27.1 就报错停下（iPhone Duo 全屏要 iOS 27.1 SDK） |
 | `SelfRC/LaunchScreen.storyboard` | 启动屏（只有底色）。光有它不够：SDK 旧了 iPhone Duo 照样缩成 375×667（见上面“现在的状态”） |
-| `github-actions-ioscheck.yml` | 云端审核用的 workflow（复制成 `ioscheck.yml`） |
+| `../../.github/workflows/ioscheck.yml` | 云端审核用的 workflow |
 
 ## 和安卓版的对应关系
 

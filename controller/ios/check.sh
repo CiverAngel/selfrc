@@ -1,6 +1,6 @@
 #!/bin/sh
 # iOS check on a Mac (CI runs it on GitHub's macOS machines, see
-# github-actions-ioscheck.yml). Replays a real recorded stream
+# .github/workflows/ioscheck.yml). Replays a real recorded stream
 # (tools/ioscheck/fixture.json) in the iOS simulator, in Safari and in the
 # SelfRC app's own WKWebView, drives it like a user (show bars → 画质 → 480p →
 # 720p) and records what the player did plus screenshots.

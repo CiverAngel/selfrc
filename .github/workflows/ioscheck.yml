@@ -1,12 +1,14 @@
 # iOS check: replay a recorded stream in the iOS simulator (Safari and the
 # app's WKWebView), tap through like a user, upload results + screenshots.
-# Copied to .github/workflows/ioscheck.yml by tools/ios_cloud_build.sh check.
-#   duo: the user's iPhone Duo on iOS 27 (only the xcode-27 image has Xcode 27.1+
-#        and the Duo simulator; it is a preview image and may queue a while)
+# Start it from the Actions tab or with `sh tools/ios_cloud_build.sh check`.
+#   duo: iPhone Duo on iOS 27 (only the xcode-27 image has Xcode 27.1+ and the
+#        Duo simulator; it is a preview image and may queue a while)
 #   old: an iPhone SE / 8-size phone on the oldest iOS we support (16.4, else 17.0),
 #        which has no MediaSource and plays through WebCodecs; plus iOS 18
 name: iOS check
 on: workflow_dispatch
+permissions:
+  contents: read
 jobs:
   duo:
     runs-on: xcode-27

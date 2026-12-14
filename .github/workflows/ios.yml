@@ -1,10 +1,10 @@
-# No Mac? Let GitHub build the IPA on its macOS runners.
-# 1. Put this project in a GitHub repository (it is the repo root; public
-#    repositories get the macOS runners for free).
-# 2. Copy this file to .github/workflows/ios.yml and push.
-# 3. GitHub -> Actions -> "iOS IPA" -> Run workflow; download the artifact.
+# Build the unsigned controller IPA on GitHub's macOS runners (free for public
+# repositories). Start it from the Actions tab ("iOS IPA" -> Run workflow) or
+# with `sh tools/ios_cloud_build.sh`; the IPA is the run's artifact.
 name: iOS IPA
 on: workflow_dispatch
+permissions:
+  contents: read
 jobs:
   ipa:
     # Xcode 27.1+ (iOS 27.1 SDK) or the iPhone Duo letterboxes the app;
