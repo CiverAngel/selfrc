@@ -69,6 +69,11 @@ boot() { # udid
   xcrun simctl install "$1" "$APP"
 }
 
+# done_with udid: shut a simulator down before booting the next one. Two
+# booted at once starved a hosted runner until GitHub lost contact with it
+# (2026-12-14, the iPhone Duo + iPad mini job).
+done_with() { xcrun simctl shutdown "$1" >/dev/null 2>&1 || true; }
+
 # The oldest iOS this app supports is 16.4 (project.yml). macos-15 has iOS 18+
 # only, so fetch an old runtime: 16.4 if this Xcode can still run it, else 17.0
 # (also without ManagedMediaSource, so it takes the same WebCodecs path).
@@ -131,7 +136,7 @@ safari() { # name udid. (Right after boot the simulator sometimes times out open
   RUNS="$RUNS $1"
   for try in 1 2; do
     if xcrun simctl openurl "$2" "$U?run=$1" || { sleep 10; xcrun simctl openurl "$2" "$U?run=$1"; }; then
-      if started "$1" 60; then shots "$1" "$2"; fi
+      if started "$1" 60; then shots "$1" "$2"; else shot "$2" "$OUT/$1-noload-$try.png"; fi
     else
       echo "Safari did not open: $1 skipped" >&2
     fi
@@ -185,6 +190,7 @@ duo)
     app app-duo-sq "$D" "&sq=force"     # squircle fallback forced: the path that hid the sheet's rows (2026-12-11)
     app app-duo-wc "$D" "&player=wc"    # the old-iPhone player, on the newest WebKit
     uishots ui-duo "$D"                 # the app's own list page and settings sheet (look at them)
+    done_with "$D"
   else
     RUNS="$RUNS app-duo"; log "no iPhone Duo simulator"
   fi
@@ -203,6 +209,7 @@ old)
     app app-old-bmp "$S" "&wcdraw=bitmap"   # the other way of drawing frames, for comparison
     uishots ui-old "$S"
     probe probe-old "$S"
+    done_with "$S"
   else
     RUNS="$RUNS app-old"; log "no old iOS simulator (16.4 / 17.0)"
   fi
