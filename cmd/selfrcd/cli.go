@@ -190,6 +190,15 @@ func action(call func(string, map[string]string, time.Duration) (json.RawMessage
 	}
 	var s Status
 	_ = json.Unmarshal(data, &s)
+	// Just started (or just installed), Tailscale is still connecting for a
+	// few seconds. Wait for the real state, so a phone that needs a login
+	// gets the login page right away.
+	for i := 0; i < 15 && (s.Tailscale.State == "" || s.Tailscale.State == "NoState" || s.Tailscale.State == "Starting"); i++ {
+		time.Sleep(time.Second)
+		if d, err := call("status", nil, 15*time.Second); err == nil {
+			_ = json.Unmarshal(d, &s)
+		}
+	}
 	if s.Tailscale.State == "NeedsLogin" {
 		if d, err := call("login", nil, 30*time.Second); err == nil {
 			_ = json.Unmarshal(d, &s.Tailscale)

@@ -18,6 +18,15 @@ if [ -f "$PIDF" ]; then
 fi
 echo $$ > "$PIDF"
 
+# Started from a root manager app (installing without a reboot), this shell
+# sits in that app's process groups: Android kills or freezes them with the
+# app. Move to the root of every cgroup hierarchy, where a boot start runs
+# anyway, and out of the OOM killer's reach. selfrcd inherits both.
+grep -E '^[^ ]+ [^ ]+ cgroup2? ' /proc/mounts | while read -r _ mnt _; do
+  echo $$ > "$mnt/cgroup.procs"
+done 2>/dev/null
+echo -1000 > /proc/$$/oom_score_adj 2>/dev/null
+
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
 
 until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
