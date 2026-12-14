@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  // The same page runs inside the SelfRC 被控端 App: there window.ksu runs
+  // The same page runs inside the 小豆爱控 app: there window.ksu runs
   // commands in the app's root shell and window.selfrcApp does the app's own
   // steps (put the service in place, start, stop).
   const app = window.selfrcApp || null;
@@ -10,6 +10,14 @@
   const $ = (id) => document.getElementById(id);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const root = document.documentElement;
+
+  // Inside the app the page carries the app's own name (header, root prompt).
+  const appName = app && app.name ? app.name() : "";
+  if (appName) {
+    document.title = appName;
+    document.querySelector(".a-top b").textContent = appName;
+    $$(".app-name").forEach((e) => { e.textContent = appName; });
+  }
 
   // ---------- running shell commands through the root manager ----------
   let cbSeq = 0;
@@ -352,7 +360,7 @@
   async function appSetup() {
     showHero("heroWait");
     $("waitTitle").textContent = "正在开启";
-    $("waitText").textContent = "第一次打开时，root 工具会问要不要给 SelfRC 被控端授权，点「允许」。";
+    $("waitText").textContent = "第一次打开时，root 工具会问要不要给「" + appName + "」授权，点「允许」。";
     const id = await exec("id -u").catch(() => ({ errno: 1, stdout: "" }));
     if (id.errno !== 0 || id.stdout.trim() !== "0") {
       showHero("heroRoot");

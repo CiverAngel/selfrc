@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Written by the SelfRC 被控端 App: starts the remote control at boot.
+# Written by the 小豆爱控 app: starts the remote control at boot.
 # The service removes this file itself when the app is uninstalled.
 MOD=/data/adb/modules/selfrc
 # An enabled SelfRC module starts it instead.

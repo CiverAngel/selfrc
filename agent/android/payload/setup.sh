@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# The root side of the SelfRC 被控端 App. The app runs it through su:
+# The root side of the 小豆爱控 app. The app runs it through su:
 #
 #   setup.sh install|start|stop|state  PAYLOAD LIBDIR PACKAGE
 #

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Keeps selfrcd running: restarts it when it exits (with backoff), stops it
 # as soon as the module is disabled or removed in the root manager.
-# The SelfRC 被控端 App runs this same script from /data/adb/selfrc-app; there
+# The 小豆爱控 app runs this same script from /data/adb/selfrc-app; there
 # a "package" file names the app, and uninstalling the app removes it all.
 MODDIR=${0%/*}
 DIR=/data/adb/selfrc

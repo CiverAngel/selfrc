@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * SelfRC 被控端: the module's own management page (module/webroot) in a
+ * 小豆爱控 (the controlled-side app): the module's own management page (module/webroot) in a
  * WebView, with the root manager's ksu.exec replaced by the app's root
  * shell. The page does the rest: get root, put the service in place
  * (setup.sh), then show and change its state like in the root manager.
@@ -124,6 +124,11 @@ public class MainActivity extends Activity {
             // From now on an app update also updates the service (UpdateReceiver).
             if ("install".equals(sub)) prefs.edit().putBoolean(SET_UP, true).apply();
             return Payload.command(MainActivity.this, sub);
+        }
+
+        @JavascriptInterface
+        public String name() {
+            return getString(R.string.app_name);
         }
 
         @JavascriptInterface

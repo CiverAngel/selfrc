@@ -1,4 +1,4 @@
-"""Build the SelfRC 被控端 App (root, no module) with plain Android SDK tools.
+"""Build the 小豆爱控 app (root, no module) with plain Android SDK tools.
 
     python -I agent/android/build.py
 
