@@ -113,11 +113,25 @@ shots() { # name udid: screenshots while the harness drives the page (it taps at
   sleep 2.5
 }
 
+# started name secs: wait until the page under test has reported in (the
+# harness reports as soon as it loads). The screenshots are timed from then
+# on: a slow runner once spent longer than all of them loading the page, and
+# the run came back empty.
+started() {
+  i=0
+  while [ "$i" -lt "$2" ]; do
+    [ -s "$OUT/$1.jsonl" ] && return 0
+    sleep 1; i=$((i + 1))
+  done
+  echo "$1: the page did not report within $2 s" >&2
+  return 1
+}
+
 safari() { # name udid. (Right after boot the simulator sometimes times out opening it: try twice, then skip.)
   RUNS="$RUNS $1"
   for try in 1 2; do
     if xcrun simctl openurl "$2" "$U?run=$1" || { sleep 10; xcrun simctl openurl "$2" "$U?run=$1"; }; then
-      shots "$1" "$2"
+      if started "$1" 60; then shots "$1" "$2"; fi
     else
       echo "Safari did not open: $1 skipped" >&2
     fi
@@ -125,14 +139,15 @@ safari() { # name udid. (Right after boot the simulator sometimes times out open
     [ -s "$OUT/$1.jsonl" ] && break
     # The Duo's Safari (iOS 27.2) twice sat on its Start Page "loading
     # 127.0.0.1" right after boot, without ever asking the server (2026-12-14).
-    [ "$try" = 1 ] && echo "Safari never loaded the page: $1, once more" >&2
+    if [ "$try" = 1 ]; then echo "Safari never loaded the page: $1, once more" >&2; fi
   done
+  return 0 # summary.py reports a run that never started; the others still run
 }
 
 app() { # name udid [extra query]: the app's own WKWebView (simulator builds open SELFRC_TEST_URL directly)
   RUNS="$RUNS $1"
   if SIMCTL_CHILD_SELFRC_TEST_URL="$U?run=$1${3:-}" xcrun simctl launch "$2" com.selfrc.app >/dev/null; then
-    shots "$1" "$2"
+    if started "$1" 90; then shots "$1" "$2"; fi
   else
     echo "the app did not launch: $1 skipped" >&2
   fi
