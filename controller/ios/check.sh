@@ -86,7 +86,9 @@ old_runtime() {
 # 3. Harness server.
 python3 "$ROOT/tools/ioscheck/server.py" --port 8000 --out "$OUT" > "$OUT/server.log" 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null || true' EXIT
+# On CI also shut the simulators down: left running, they can stall the
+# runner's own clean-up after the job until it hits the time limit.
+trap 'kill $SRV 2>/dev/null || true; if [ -n "${CI:-}" ]; then xcrun simctl shutdown all >/dev/null 2>&1 || true; fi' EXIT
 sleep 1
 U="http://127.0.0.1:8000/"
 RUNS=""

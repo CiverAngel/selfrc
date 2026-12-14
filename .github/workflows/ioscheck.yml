@@ -12,7 +12,8 @@ permissions:
 jobs:
   duo:
     runs-on: xcode-27
-    timeout-minutes: 50
+    # Usually ~10 minutes; the first run without a Go build cache took 35.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
