@@ -1,6 +1,12 @@
 (function () {
   "use strict";
-  const BIN = "/data/adb/modules/selfrc/bin/selfrcd";
+  // The same page runs inside the SelfRC 被控端 App: there window.ksu runs
+  // commands in the app's root shell and window.selfrcApp does the app's own
+  // steps (put the service in place, start, stop).
+  const app = window.selfrcApp || null;
+  const MOD_BIN = "/data/adb/modules/selfrc/bin/selfrcd";
+  const APP_BIN = "/data/adb/selfrc-app/bin/selfrcd";
+  let BIN = MOD_BIN;
   const $ = (id) => document.getElementById(id);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const root = document.documentElement;
@@ -78,6 +84,7 @@
     const d = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = d;
     try { localStorage.setItem("theme", d); } catch (e) { /* ignore */ }
+    if (app) app.theme(d);
   };
 
   // ---------- tabs ----------
@@ -117,7 +124,7 @@
   }
 
   function showHero(id) {
-    ["heroOn", "heroLogin", "heroWait", "heroDown"].forEach((h) => { $(h).hidden = h !== id; });
+    ["heroOn", "heroLogin", "heroWait", "heroDown", "heroRoot"].forEach((h) => { $(h).hidden = h !== id; });
   }
 
   function render(s) {
@@ -177,6 +184,7 @@
     $$("[data-set]").forEach((c) => { c.checked = !!set[c.dataset.set]; });
     $("vName").textContent = set.name || s.name || "—";
     $("vUser").textContent = ts.user || "—";
+    $("vVer").textContent = "v" + (s.version || "?") + (app ? " · App v" + app.version() : "");
   }
 
   async function refresh() {
@@ -258,9 +266,31 @@
   };
 
   $("startBtn").onclick = (e) => busy(e.currentTarget, (async () => {
-    try { await run("start"); toast("正在启动", "ok"); } catch (err) { toast(err.message, "bad"); }
+    try {
+      if (app) {
+        const r = await exec(app.setup("start"));
+        if (r.errno !== 0) throw new Error(r.stdout.trim() || "启动失败");
+        toast("正在启动", "ok");
+        await waitRunning(12);
+        refresh();
+        return;
+      }
+      await run("start");
+      toast("正在启动", "ok");
+    } catch (err) { toast(err.message, "bad"); }
     setTimeout(refresh, 3000);
   })());
+
+  // Only in the app, when it runs the service itself (not the module).
+  $("stopBtn").onclick = async () => {
+    if (!(await sheet({ title: "停止远控？", text: "停止后在外面就连不上这台手机了，开机也不会自动启动。回到这里点「启动远控服务」可以重新开启。", ok: "停止", danger: true }))) return;
+    try {
+      const r = await exec(app.setup("stop"));
+      if (r.errno !== 0) throw new Error(r.stdout.trim() || "停止失败");
+      toast("远控服务几秒内停止", "ok");
+    } catch (err) { toast(err.message, "bad"); }
+    setTimeout(refresh, 6000);
+  };
 
   $("restartBtn").onclick = async () => {
     if (!(await sheet({ title: "重启远控服务？", text: "正在控制的人会断开几秒，然后自动重连。", ok: "重启" }))) return;
@@ -307,8 +337,65 @@
   });
 
   // ---------- start ----------
-  refresh();
-  setInterval(() => { if (!document.hidden && tab === "status") refresh(); }, 4000);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // The service needs a second or two before it answers.
+  async function waitRunning(sec) {
+    for (let i = 0; i < sec; i++) {
+      try { if (JSON.parse(await run("status --json")).running) return; } catch (e) { /* not yet */ }
+      await sleep(1000);
+    }
+  }
+
+  // In the app: get root, put the service in place and start it.
+  // false = no root yet (the page asks for it).
+  async function appSetup() {
+    showHero("heroWait");
+    $("waitTitle").textContent = "正在开启";
+    $("waitText").textContent = "第一次打开时，root 工具会问要不要给 SelfRC 被控端授权，点「允许」。";
+    const id = await exec("id -u").catch(() => ({ errno: 1, stdout: "" }));
+    if (id.errno !== 0 || id.stdout.trim() !== "0") {
+      showHero("heroRoot");
+      return false;
+    }
+    const r = await exec(app.setup("install"));
+    const out = r.stdout.trim();
+    if (r.errno !== 0) {
+      showHero("heroDown");
+      $("downText").textContent = "没能装好远控服务：" + (out || "错误 " + r.errno);
+      return false;
+    }
+    const last = out.split("\n").pop();
+    BIN = last === "module" ? MOD_BIN : APP_BIN;
+    $("modNote").hidden = last !== "module";
+    $("stopBtn").hidden = last === "module";
+    if (last === "app") {
+      $("waitTitle").textContent = "正在启动";
+      $("waitText").textContent = "远控服务正在启动，稍等几秒。";
+      await waitRunning(12);
+    }
+    return true;
+  }
+
+  let ticking = false;
+  async function start() {
+    if (app && !(await appSetup())) return;
+    refresh();
+    if (ticking) return;
+    ticking = true;
+    setInterval(() => { if (!document.hidden && tab === "status") refresh(); }, 4000);
+  }
+  $("rootBtn").onclick = (e) => busy(e.currentTarget, start());
+
+  // The app's back key: close the sheet if one is open.
+  window.__agentBack = () => {
+    if (!$("sheet").classList.contains("in")) return false;
+    $("sheetCancel").click();
+    return true;
+  };
+
+  if (app) app.theme(root.dataset.theme || "light");
+  start();
 
   // ---------- preview outside the root manager (no ksu object) ----------
   function demoExec(cmd) {

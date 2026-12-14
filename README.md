@@ -2,7 +2,7 @@
 
 **在外面用手机或电脑，远程看到并操作放在家里的安卓手机。**
 
-SelfRC 是一个安卓 root 模块，内置了 Tailscale 和 scrcpy。装好以后，只要外面的设备登录**同一个** Tailscale 账号，就能在浏览器或控制端 App 里看画面、点屏幕、打字。
+SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），内置了 Tailscale 和 scrcpy。装好以后，只要外面的设备登录**同一个** Tailscale 账号，就能在浏览器或控制端 App 里看画面、点屏幕、打字。
 
 - 不需要公网 IP、域名，也不需要自己的服务器；
 - 家里的手机上不用装 Tailscale App，也不会出现 VPN 图标。
@@ -52,8 +52,10 @@ SelfRC 是一个安卓 root 模块，内置了 Tailscale 和 scrcpy。装好以�
 
 ## 快速开始
 
-1. 在 [Releases](../../releases) 下载 `SelfRC-v*.zip`，在 root 工具里“从本地安装模块”。装完马上启动，不用重启手机。
-2. 安装时会顺手打开 Tailscale 登录页，登录你的账号。以后也可以在模块页面（KernelSU / APatch）或「操作」按钮（Magisk）里登录。
+1. 在 [Releases](../../releases) 下载被控端，二选一：
+   - 模块 `SelfRC-v*.zip`：在 root 工具里“从本地安装模块”，装完马上启动，不用重启手机；
+   - App `SelfRC-Agent-v*.apk`：像普通 App 一样安装，给它 root 权限后打开，它会自己装好并启动服务，不用刷模块。
+2. 登录你的 Tailscale 账号：装模块时会顺手打开登录页；以后也可以在模块页面（KernelSU / APatch）、「操作」按钮（Magisk）或被控端 App 里登录。
 3. 到 Tailscale 管理后台，给这台手机关掉 **Key expiry**，免得半年后掉线。
 4. 外面的手机装控制端 App，登录同一个 Tailscale 账号，点设备。
 5. 第一次打开时设一个访问口令（至少 6 位），之后就能控制了。

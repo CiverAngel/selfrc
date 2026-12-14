@@ -59,7 +59,15 @@ go_live() {
   # new binary within a few seconds. Wait until a new process answers.
   # Nothing running (first install, or stopped): "action" below starts it.
   sup=$(cat /data/adb/selfrc/run/supervisor.pid 2>/dev/null)
-  if [ -n "$sup" ] && grep -q supervisor.sh "/proc/$sup/cmdline" 2>/dev/null; then
+  # The SelfRC 被控端 App's copy running: stop it (as its "stop" button
+  # does); the module takes over below and at every boot.
+  if grep -q /data/adb/selfrc-app/ "/proc/$sup/cmdline" 2>/dev/null; then
+    touch /data/adb/selfrc-app/disable
+    i=0
+    while [ "$i" -lt 15 ] && grep -q supervisor.sh "/proc/$sup/cmdline" 2>/dev/null; do
+      sleep 1; i=$((i + 1))
+    done
+  elif [ -n "$sup" ] && grep -q supervisor.sh "/proc/$sup/cmdline" 2>/dev/null; then
     pid() { "$LIVE/bin/selfrcd" status --json 2>/dev/null | sed -n 's/^{"running":true,.*"pid":\([0-9]*\),.*/\1/p'; }
     old=$(pid)
     "$LIVE/bin/selfrcd" restart >/dev/null 2>&1

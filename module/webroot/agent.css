@@ -1,6 +1,8 @@
 /* 模块页面（KernelSU / APatch WebUI）在 app.css 之外的补充 */
 .agent { padding-top: max(8px, env(safe-area-inset-top), var(--window-inset-top, 0px)); }
 .tabbar { bottom: calc(10px + max(env(safe-area-inset-bottom), var(--window-inset-bottom, 0px))); }
+/* app.css 在窄屏给控制台的圆按钮留了右边的位置；这个页面没有那个按钮 */
+.tabbar { right: calc(12px + env(safe-area-inset-right)); }
 .hero-p { margin-top: 10px; font-size: 14px; color: var(--ink2); }
 .sheet-p { font-size: 15px; color: var(--ink2); margin: 0 4px 14px; }
 .sheet-actions { display: grid; gap: 10px; margin-top: 14px; }
@@ -8,3 +10,6 @@
 .btn.danger-ink { color: var(--bad); }
 .daemon-log { margin: 0; padding: 14px 18px; max-height: 320px; overflow: auto; font-size: 11px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; color: var(--ink2); }
 .row .seg button { padding: 0 11px; }
+/* 窄屏手机：网格的列不能被长网址、长设备名撑宽，否则整页往右溢出、底栏也看不见 */
+.agent, .agent .stack { grid-template-columns: minmax(0, 1fr); }
+.facts dd { min-width: 0; overflow-wrap: anywhere; }
