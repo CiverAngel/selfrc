@@ -184,15 +184,21 @@ func engineAt(dir string) (uiInfo, bool) {
 	return u, resp.StatusCode == http.StatusOK
 }
 
-// waitService waits for the service's engine and then shows it; after a
-// while it gives up and shows the install page (installing again repairs).
+// waitService waits for the service's engine and then shows it. After a
+// while the page offers to repair (install again), and the wait goes on.
 func (a *app) waitService() {
-	if u, ok := waitEngine(publicDir(serviceDir()), 40*time.Second); ok {
+	if u, ok := waitEngine(publicDir(serviceDir()), 30*time.Second); ok {
 		a.navigate(u.page())
 		return
 	}
-	a.api.setMode("setup")
+	a.api.setMode("repair")
 	a.eval("location.reload()")
+	for {
+		if u, ok := waitEngine(publicDir(serviceDir()), time.Hour); ok {
+			a.navigate(u.page())
+			return
+		}
+	}
 }
 
 func waitEngine(dir string, d time.Duration) (uiInfo, bool) {
@@ -240,13 +246,23 @@ func (a *app) startEngine() error {
 	if !ok {
 		return errors.New("这台电脑上已经有一个 SelfRC 在运行")
 	}
-	e, err := startEngine(a.ctx, engineOpts{dir: userDir(), mode: "app", api: a.api})
+	e, err := startEngine(a.ctx, engineOpts{dir: userDir(), mode: "app", api: a.api, onYield: func() { go a.yield() }})
 	if err != nil {
 		release()
 		return err
 	}
 	a.eng, a.release = e, release
 	return nil
+}
+
+// yield: SelfRC got installed (maybe from another account): stop the engine
+// in this window and show the installed one.
+func (a *app) yield() {
+	a.stopEngine()
+	setPortable(false)
+	a.api.setMode("wait")
+	a.eval("location.reload()")
+	a.waitService()
 }
 
 func (a *app) stopEngine() bool {

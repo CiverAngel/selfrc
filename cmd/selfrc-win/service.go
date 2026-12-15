@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -194,9 +195,17 @@ func (s *supervisor) run(ctx context.Context) {
 		s.logf("engine %d started in session %d", p.pid, sid)
 		start := time.Now()
 		reason := s.watch(ctx, p, sid)
+		if reason == "exited" {
+			var code uint32
+			windows.GetExitCodeProcess(p.h, &code)
+			reason = fmt.Sprintf("exited with code %d", code)
+			if code == 3 {
+				reason += " (another SelfRC on this computer holds the lock; it hands over within seconds)"
+			}
+		}
 		s.logf("engine %d: %s", p.pid, reason)
 		windows.CloseHandle(p.h)
-		if reason == "exited" {
+		if strings.HasPrefix(reason, "exited") {
 			if time.Since(start) > time.Minute {
 				backoff = time.Second
 			}

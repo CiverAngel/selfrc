@@ -36,6 +36,9 @@ func runHost(args []string) int {
 		}
 		defer release()
 	}
+	o.onYield = func() {
+		fmt.Println("这台电脑已经安装了 SelfRC（系统服务在运行），这里停止，这个窗口可以关掉了。")
+	}
 	o.onLogin = func(u string) {
 		if u != "" {
 			fmt.Println("Tailscale 需要登录，用浏览器打开：" + u)

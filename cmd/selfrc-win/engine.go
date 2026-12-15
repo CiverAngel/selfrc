@@ -79,7 +79,8 @@ type engineOpts struct {
 	mode    string    // "app" (inside the window), "service" or "console"
 	logw    io.Writer // also log here (console mode: the terminal)
 	onLogin func(url string)
-	api     *api // the window's API in this process; nil: the engine makes its own
+	api     *api   // the window's API in this process; nil: the engine makes its own
+	onYield func() // the installed service took over (app and console modes)
 }
 
 // engine is the working part of SelfRC: the Tailscale node; the console
@@ -230,6 +231,10 @@ func startEngine(parent context.Context, o engineOpts) (*engine, error) {
 		return fail(fmt.Errorf("window API: %w", err))
 	}
 
+	if o.mode == "app" || o.mode == "console" {
+		go e.yieldToService(ctx)
+	}
+
 	go func() {
 		<-ctx.Done()
 		logf("stopping")
@@ -246,6 +251,31 @@ func startEngine(parent context.Context, o engineOpts) (*engine, error) {
 		close(e.done)
 	}()
 	return e, nil
+}
+
+// yieldToService stops this engine once SelfRC is installed and its
+// service runs: only one engine can share the computer, and the service's
+// one must win (else it starts, finds this one, and gives up, over and
+// over — the window then waits for it forever).
+func (e *engine) yieldToService(ctx context.Context) {
+	t := time.NewTicker(3 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if serviceState() != "running" {
+			continue
+		}
+		e.logf("SelfRC is installed and its service runs: handing over to it")
+		if e.opts.onYield != nil {
+			e.opts.onYield()
+		}
+		e.cancel()
+		return
+	}
 }
 
 // Stop shuts everything down and waits until it is done.

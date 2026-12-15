@@ -426,16 +426,17 @@
     const SETUP_P = {
       ask: "装好后开机自动运行：用手机或别的电脑随时能控制这台电脑，锁屏时也行；在这里也能控制你的手机和别的电脑。",
       busy: "请在 Windows 弹出的窗口里点「是」。",
+      repair: "已经安装了，但后台服务还没准备好。好了以后这里会自动打开；一直不行的话点「修复」重新安装一次。",
       done: "已经装成系统服务：开机自动运行，关掉这个窗口也能被控制。以后从开始菜单打开 SelfRC。",
       removed: "SelfRC 已经从这台电脑上移除，别的设备不能再控制它了。",
     };
-    function setupPage(state, busyText) {
+    function setupPage(state, busyText, busyNote) {
       setupState = state;
-      $("setupH").textContent = { ask: "安装 SelfRC", busy: busyText || "正在安装…", done: "安装好了", removed: "已经卸载" }[state];
-      $("setupP").textContent = SETUP_P[state];
-      $("setupWho").hidden = state !== "ask";
+      $("setupH").textContent = { ask: "安装 SelfRC", busy: busyText || "正在安装…", done: "安装好了", removed: "已经卸载", repair: "SelfRC 还没启动起来" }[state];
+      $("setupP").textContent = (state === "busy" && busyNote) || SETUP_P[state];
+      $("setupWho").hidden = state !== "ask" && state !== "repair";
       $("deskRow").hidden = state !== "done";
-      $("setupBtn").textContent = { ask: "安装", busy: "请稍候…", done: "完成", removed: "关闭" }[state];
+      $("setupBtn").textContent = { ask: "安装", busy: "请稍候…", done: "完成", removed: "关闭", repair: "修复" }[state];
       $("setupBtn").disabled = state === "busy";
       $("tryBtn").hidden = state !== "ask" || !canStart;
       show("setup");
@@ -452,10 +453,10 @@
       }
     }
     $("setupBtn").onclick = async () => {
-      if (setupState === "ask") return install();
+      if (setupState === "ask" || setupState === "repair") return install();
       if (setupState === "removed") return call("quit");
       if (setupState !== "done") return;
-      setupPage("busy", "正在打开…");
+      setupPage("busy", "正在打开…", "正在等 SelfRC 服务启动，一般几秒钟。");
       try {
         await call("finish", $("deskChk").checked ? "1" : ""); // the window then shows the installed SelfRC
       } catch (err) {
@@ -478,6 +479,7 @@
       const a = JSON.parse(raw);
       canStart = !!a.canStart;
       if (a.mode === "setup") setupPage("ask");
+      else if (a.mode === "repair") setupPage("repair");
     }).catch(() => {});
     setInterval(() => { if (body.dataset.view === "list" && !document.hidden) refreshHost(); }, 4000);
   }
