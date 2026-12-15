@@ -107,6 +107,20 @@ body.touch .stage { touch-action: none; -webkit-user-select: none; user-select: 
 .vcur.hold { transform: scale(1.35); }
 .vcur.hold svg { fill: #ffd60a; }
 
+/* 两指放大：只放大框里的画面（框不动，圆角照旧由框裁）；console.js 设 --z 和 --zx --zy（画面自身宽高的百分比） */
+.screen.zoomed > :is(video, canvas) { transform-origin: 0 0; transform: translate(var(--zx, 0%), var(--zy, 0%)) scale(var(--z, 1)); }
+html.sq .screen.zoomed > :is(video, canvas) { clip-path: none; }
+.zoom-chip { display: none; }
+html body.imm.zoomed .zoom-chip {
+  display: flex; align-items: center; gap: 8px; position: fixed; z-index: 21; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%);
+  height: 32px; padding: 0 14px; border-radius: 999px; color: #fff; font-size: 13px; white-space: nowrap; background: rgba(24, 24, 30, .56);
+  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .32), 0 6px 18px -4px rgba(0, 0, 0, .5);
+}
+.zoom-chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.zoom-chip span { color: rgba(255, 255, 255, .86); }
+.zoom-chip:active { transform: translateX(-50%) scale(.95); }
+
 /* 键盘上方的一排电脑按键 */
 .kbar { display: none; }
 html body.kbd .kbar {

@@ -773,6 +773,9 @@
     const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const vcur = $("vcur");
     let cur = { x: 0.5, y: 0.5 }; // where the computer's pointer is, as far as we know
+    // Two-finger zoom (touch): the picture inside the box grows by z and
+    // shifts by x, y (fractions of the box, from 1 - z to 0). See setZoom.
+    const zoom = { z: 1, x: 0, y: 0 };
 
     // ----- layout -----
     // Touch only (phone, tablet, iPhone Duo) changes the toolbar and the mouse.
@@ -883,8 +886,8 @@
       toast(tp ? "虚拟鼠标：手指滑动移动箭头，点一下就是左键" : "直接点：点哪里就点到电脑的哪里（画面外的空白处还是触控板）", "ok");
     }));
     function showCur() {
-      vcur.style.left = cur.x * 100 + "%";
-      vcur.style.top = cur.y * 100 + "%";
+      vcur.style.left = (zoom.x + cur.x * zoom.z) * 100 + "%";
+      vcur.style.top = (zoom.y + cur.y * zoom.z) * 100 + "%";
     }
     setMode(tp);
 
@@ -993,10 +996,77 @@
       } else if (fingers.size === 2 && gest) {
         if (gest.mode === "drag") { flushMove(); button(1, false, cur); }
         vcur.classList.remove("hold");
-        const c = centre();
-        gest = { mode: "two", t0: now(), moved: false, cx: c.x, cy: c.y, pad: gest.pad };
+        const c = centre(), r = screen.getBoundingClientRect();
+        // on: the fingers are on the picture (zooming follows them there);
+        // elsewhere (the blank space, the laptop touchpad) it grows around the arrow.
+        const on = c.x >= r.left && c.x <= r.right && c.y >= r.top && c.y <= r.bottom;
+        gest = { mode: "two", t0: now(), moved: false, cx: c.x, cy: c.y, s0: spread(), kind: "", on: on, pad: gest.pad };
+      } else if (fingers.size > 2 && gest) {
+        gest.mode = "done"; // three fingers: nothing, until they all lift
       }
     }
+
+    function spread() {
+      const a = [...fingers.values()];
+      return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    }
+
+    // ----- two-finger zoom -----
+    // Pinch out to zoom in (up to 5×), pinch in to go back. Zoomed in, two
+    // fingers on the picture drag it around (where there is more of it that
+    // way; at the edge they scroll the computer as before). Taps and the
+    // arrow keep working: point() and picture() measure the zoomed picture.
+    // User, 2026-12-15: "不能双指放大 我ipa控制win 有时候要放大".
+    const ZMAX = 5;
+    const zoomVal = $("zoomVal");
+    function setZoom(z, x, y) {
+      z = Math.min(ZMAX, Math.max(1, z));
+      if (z < 1.001) { z = 1; x = 0; y = 0; }
+      zoom.z = z;
+      zoom.x = Math.min(0, Math.max(1 - z, x));
+      zoom.y = Math.min(0, Math.max(1 - z, y));
+      screen.classList.toggle("zoomed", z > 1);
+      body.classList.toggle("zoomed", z > 1);
+      screen.style.setProperty("--z", String(z));
+      screen.style.setProperty("--zx", zoom.x * 100 + "%");
+      screen.style.setProperty("--zy", zoom.y * 100 + "%");
+      zoomVal.textContent = z.toFixed(1) + "×";
+      showCur();
+    }
+    $("zoomChip").addEventListener("click", () => setZoom(1, 0, 0));
+    // Is there more picture in the direction the fingers go (they pull it along)?
+    function canPan(dx, dy) {
+      if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? zoom.x < -0.001 : zoom.x > 1 - zoom.z + 0.001;
+      return dy > 0 ? zoom.y < -0.001 : zoom.y > 1 - zoom.z + 0.001;
+    }
+    // Start moving the view from where it is now: remember which spot of the
+    // picture is under the fingers (or the arrow), as a fraction of the picture.
+    function grab(g, c) {
+      const r = screen.getBoundingClientRect();
+      g.z0 = zoom.z; g.d0 = spread() || 1;
+      g.c0x = c.x; g.c0y = c.y;
+      if (g.on) { g.ax = (c.x - r.left) / r.width; g.ay = (c.y - r.top) / r.height; }
+      else { g.ax = zoom.x + cur.x * zoom.z; g.ay = zoom.y + cur.y * zoom.z; }
+      g.ux = (g.ax - zoom.x) / zoom.z; g.uy = (g.ay - zoom.y) / zoom.z;
+    }
+    // ... and keep that spot under them as they spread and move.
+    function view(g, c) {
+      const r = screen.getBoundingClientRect();
+      const z = Math.min(ZMAX, Math.max(1, g.z0 * spread() / g.d0));
+      let ax = g.ax, ay = g.ay;
+      if (g.on) { ax += (c.x - g.c0x) / r.width; ay += (c.y - g.c0y) / r.height; }
+      setZoom(z, ax - g.ux * z, ay - g.uy * z);
+    }
+    // Touchpad: when the arrow nears the edge of what is shown, the view follows it.
+    function follow() {
+      const m = 0.08;
+      let x = zoom.x, y = zoom.y;
+      const vx = x + cur.x * zoom.z, vy = y + cur.y * zoom.z;
+      if (vx < m) x += m - vx; else if (vx > 1 - m) x -= vx - (1 - m);
+      if (vy < m) y += m - vy; else if (vy > 1 - m) y -= vy - (1 - m);
+      if (x !== zoom.x || y !== zoom.y) setZoom(zoom.z, x, y);
+    }
+    if (touch) document.addEventListener("gesturestart", (e) => e.preventDefault()); // iPhone: not the page zoom
 
     function touchMove(e) {
       const f = fingers.get(e.pointerId);
@@ -1004,10 +1074,21 @@
       const px = f.x, py = f.y;
       f.x = e.clientX; f.y = e.clientY;
       if (gest.mode === "two") {
+        if (fingers.size !== 2) return;
         const c = centre();
+        if (!gest.kind) {
+          // Decide once what these two fingers do: spreading apart or
+          // together = zoom; sliding = drag the zoomed picture, or scroll.
+          const dx = c.x - gest.cx, dy = c.y - gest.cy, travel = Math.hypot(dx, dy);
+          const grow = Math.abs(spread() - gest.s0);
+          if (grow >= 16 && grow > travel * 0.6) gest.kind = "view";
+          else if (travel >= 10) gest.kind = gest.on && zoom.z > 1 && canPan(dx, dy) ? "view" : "scroll";
+          else return;
+          gest.moved = true;
+          if (gest.kind === "view") grab(gest, c);
+        }
+        if (gest.kind === "view") { view(gest, c); return; }
         const dx = c.x - gest.cx, dy = c.y - gest.cy;
-        if (!gest.moved && Math.hypot(dx, dy) < 10) return;
-        gest.moved = true;
         gest.cx = c.x; gest.cy = c.y;
         // Like a phone: fingers go up, the page follows them up (wheel down).
         queueWheel(-dx / 40, dy / 40);
@@ -1038,6 +1119,7 @@
       const gain = 1.1 + Math.min(2.4, (Math.hypot(dx, dy) / Math.max(1, dt)) * 1.6);
       const pic = picture();
       queueMove(clamp({ x: cur.x + dx * gain / pic.w, y: cur.y + dy * gain / pic.h }));
+      if (zoom.z > 1) follow();
       showCur();
     }
 
@@ -1060,12 +1142,18 @@
         button(1, false, cur);
       } else if (g.mode === "two" && !g.moved && ok && now() - g.t0 < 350) {
         click(3, g.pad ? cur : clamp(point(e)));
-        g.moved = true; // once, not again when the second finger lifts
         flash();
+      } else if (g.mode === "two" && g.kind === "view") {
+        if (zoom.z < 1.1) setZoom(1, 0, 0); // pinched nearly all the way back: exactly back
+        else if (load("selfrc.zoomHint") !== "1") {
+          store("selfrc.zoomHint", "1");
+          toast("放大了：两指在画面上拖动看别处，捏回去或点上面的「还原」回到原样", "ok");
+        }
       }
       vcur.classList.remove("hold");
+      // The fingers still down do nothing more until they lift too.
       if (fingers.size === 0) gest = null;
-      else if (g.mode !== "two") g.mode = "done";
+      else g.mode = "done";
     }
     function flash() {
       if (!tp && !lapOn && !body.classList.contains("padUse")) return;
@@ -1133,7 +1221,7 @@
         const room = Math.max(p.top - s.top, s.bottom - p.bottom, p.left - s.left, s.right - p.right);
         if (room < 60 || load("selfrc.padHint") === "1") return;
         store("selfrc.padHint", "1");
-        toast("画面外的空白处可以当触控板：滑动移鼠标，点一下是左键，长按是右键，两指滑动是滚动", "ok");
+        toast("画面外的空白处可以当触控板：滑动移鼠标，点一下是左键，长按是右键，两指滑动是滚动；两指张开可以放大画面", "ok");
       }, 2500);
     }
 

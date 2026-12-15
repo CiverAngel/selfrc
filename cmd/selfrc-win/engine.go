@@ -231,7 +231,8 @@ func startEngine(parent context.Context, o engineOpts) (*engine, error) {
 		return fail(fmt.Errorf("window API: %w", err))
 	}
 
-	if o.mode == "app" || o.mode == "console" {
+	// The loopback test build runs beside the service; it does not step aside.
+	if (o.mode == "app" || o.mode == "console") && o.dev == "" {
 		go e.yieldToService(ctx)
 	}
 
