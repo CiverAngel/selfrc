@@ -1,11 +1,13 @@
 # SelfRC
 
-**在外面用手机或电脑，远程看到并操作放在家里的安卓手机。**
+**在外面用手机或电脑，远程看到并操作放在家里的安卓手机和 Windows 电脑。**
 
 SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），内置了 Tailscale 和 scrcpy。装好以后，只要外面的设备登录**同一个** Tailscale 账号，就能在浏览器或控制端 App 里看画面、点屏幕、打字。
 
 - 不需要公网 IP、域名，也不需要自己的服务器；
 - 家里的手机上不用装 Tailscale App，也不会出现 VPN 图标。
+
+还有 **Windows 电脑版**：一个 `SelfRC.exe`，既能控制你的手机和别的电脑，也能让它们来控制这台电脑。
 
 <p>
   <img src="docs/images/app-list.jpg" width="260" alt="控制端 App 的设备列表">
@@ -21,9 +23,14 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 - **装完不用重启**：在 root 工具里装好就启动，升级也是直接装新版。
 - **开机自启、断线重连**：手机重启或断网恢复后自己上线，网页自己重连。
 - **控制端 App**（安卓 / iPhone）：
-  - App 里登录 Tailscale 后，自动列出你的所有手机；
+  - App 里登录 Tailscale 后，自动列出你的所有手机和电脑；
   - 每台可以设备注、默认画质、连上时是否熄屏；
   - App 自带 Tailscale，不占用系统 VPN。
+- **Windows 电脑版**（v0.2.0 起）：
+  - 带窗口，一键装成系统服务，开机自启，关掉窗口也能被控制；
+  - 用手机控制电脑：两种鼠标方式（直接点 / 虚拟鼠标），画面外的空白处当触控板，两指放大，键盘上方一排电脑按键；
+  - 画质 360p 到原画，每秒最多 60 帧。
+  - 说明见 [docs/Windows电脑版.md](docs/Windows电脑版.md)。
 - **浏览器也能用**：电脑或手机装好 Tailscale，直接打开 `http://selfrc-手机型号/`。
 - **界面**：苹果风格，毛玻璃、连续圆角，有深色模式；适配刘海屏、折叠屏和 iPad。
 
@@ -48,6 +55,7 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 | 家里的手机 | 安卓 8.0 以上，arm64，已 root：Magisk、Kitsune Mask、KernelSU、APatch 都可以 |
 | Tailscale 账号 | 免费的个人版就够 |
 | 控制端 App | 安卓 8.0 以上（arm64）；iPhone / iPad 要 iOS 16.4 以上 |
+| Windows 电脑版 | Windows 10 / 11，64 位（x64），系统自带的 WebView2 |
 | 浏览器 | 新版 Chrome、Edge、Safari；外面那台设备要装 Tailscale 并登录同一个账号 |
 
 ## 快速开始
@@ -61,6 +69,10 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 5. 第一次打开时设一个访问口令（至少 6 位），之后就能控制了。
 
 完整步骤和常见问题见 [使用说明.md](使用说明.md)。
+
+### Windows 电脑
+
+下载 `SelfRC-Windows-v*.zip`，解压后双击 `SelfRC.exe`，点「安装」，再登录同一个 Tailscale 账号。详见 [docs/Windows电脑版.md](docs/Windows电脑版.md)。
 
 ### 控制端 App 的安装
 
@@ -102,12 +114,18 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 python -I tools/build.py      # 跑测试，打出 dist/SelfRC-v<版本>.zip
 ```
 
+Windows 电脑版（在 Windows 上编）：
+
+```sh
+go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=0.2.0" -o SelfRC.exe ./cmd/selfrc-win
+```
+
 控制端 APK、IPA 的编译环境和测试方法见 [docs/开发说明.md](docs/开发说明.md)。
 
 ## 使用须知
 
 - 只用来控制**你自己的**设备，或者得到设备主人明确同意的设备。
-- 本项目与 Tailscale Inc.、Genymobile、Apple 没有任何关系。Tailscale 是 Tailscale Inc. 的商标。
+- 本项目与 Tailscale Inc.、Genymobile、Apple、Microsoft 没有任何关系。Tailscale 是 Tailscale Inc. 的商标。
 - 软件按“原样”提供，不提供任何担保。root 和远程控制都有风险，请自行判断。
 
 ## 致谢
