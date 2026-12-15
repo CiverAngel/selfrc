@@ -122,11 +122,13 @@ go build -trimpath -ldflags "-s -w -H windowsgui -X main.Version=0.2.0" -o SelfR
 
 控制端 APK、IPA 的编译环境和测试方法见 [docs/开发说明.md](docs/开发说明.md)。
 
-## 使用须知
+## 免责声明
 
-- 只用来控制**你自己的**设备，或者得到设备主人明确同意的设备。
-- 本项目与 Tailscale Inc.、Genymobile、Apple、Microsoft 没有任何关系。Tailscale 是 Tailscale Inc. 的商标。
-- 软件按“原样”提供，不提供任何担保。root 和远程控制都有风险，请自行判断。
+使用前请读完 [免责声明.md](免责声明.md)。简单说：
+
+- 只用来控制**你自己的**设备，或者得到设备主人明确同意的设备；用在别人身上、违反法律的后果由使用者自己承担。
+- 软件按“原样”提供，不提供任何担保；root、装系统服务都有风险，因使用造成的损失作者不负责。
+- 本项目与 Tailscale Inc.、Genymobile、Apple、Google、Microsoft 没有任何关系。Tailscale 是 Tailscale Inc. 的商标。
 
 ## 致谢
 
