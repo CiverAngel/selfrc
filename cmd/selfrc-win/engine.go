@@ -29,16 +29,19 @@ import (
 
 // deskTiers are the quality levels for a computer screen, by short side.
 // The picture is encoded on the CPU (Media Foundation's software H.264);
-// frames only go out when the screen changes. The small ones run at 60
-// frames a second (smooth on a phone), the big ones at 30. 2160 is "原画":
+// frames only go out when the screen changes. All run at up to 60 frames a
+// second (user, 2026-12-15: "你咋不开放60帧"); a slower CPU simply sends
+// fewer. Measured on a Ryzen 7 7735H with every pixel changing every frame
+// (go test -tags manual -run TestEncodeCost ./internal/desktop): 1080p
+// 8.9 ms, 1440p 15.8 ms, 原画 2560x1600 13.2 ms a frame. 2160 is "原画":
 // the screen's own size (the picture is never made bigger than the screen).
 var deskTiers = map[int]stream.Tier{
 	360:  {Short: 360, BitRate: 900_000, FPS: 60},
 	480:  {Short: 480, BitRate: 1_500_000, FPS: 60},
 	720:  {Short: 720, BitRate: 3_000_000, FPS: 60},
-	1080: {Short: 1080, BitRate: 5_000_000, FPS: 30},
-	1440: {Short: 1440, BitRate: 8_000_000, FPS: 30},
-	2160: {Short: 2160, BitRate: 12_000_000, FPS: 30},
+	1080: {Short: 1080, BitRate: 6_000_000, FPS: 60},
+	1440: {Short: 1440, BitRate: 9_000_000, FPS: 60},
+	2160: {Short: 2160, BitRate: 12_000_000, FPS: 60},
 }
 
 // Where SelfRC keeps its state.
