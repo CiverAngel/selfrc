@@ -9,7 +9,7 @@ SelfRC 是一个安卓 root 模块（也可以装成一个用 root 的 App），
 
 还有 **Windows 电脑版**：一个 `SelfRC.exe`，既能控制你的手机和别的电脑，也能让它们来控制这台电脑。
 
-> 使用前请先阅读 [⚖️ 免责声明](#-免责声明-disclaimer)：只控制你自己的设备，违规使用的后果自负。
+> 使用前请先阅读 [⚖️ 免责声明](#️-免责声明-disclaimer)：只控制你自己的设备，违规使用的后果自负。
 
 <p>
   <img src="docs/images/app-list.jpg" width="260" alt="控制端 App 的设备列表">
