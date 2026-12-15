@@ -102,7 +102,8 @@ def main():
     # App pages: controller/ui + the console's stylesheet and theme script.
     ui_dir = os.path.join(BUILD, "assets", "ui")
     for f in os.listdir(os.path.join(ROOT, "controller", "ui")):
-        shutil.copy(os.path.join(ROOT, "controller", "ui", f), ui_dir)
+        if not f.endswith(".go"):  # embed.go is for SelfRC for Windows
+            shutil.copy(os.path.join(ROOT, "controller", "ui", f), ui_dir)
     for f in ("app.css", "theme.js", "squircle.js"):
         shutil.copy(os.path.join(ROOT, "internal", "web", "static", f), ui_dir)
     # Licenses travel with the app (tools/make_notices.py writes the notices).

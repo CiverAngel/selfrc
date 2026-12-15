@@ -63,3 +63,30 @@ body[data-view="list"] .v-list { display: block; }
 .sheet .stack-14 { grid-template-columns: minmax(0, 1fr); } /* 320 宽的 iPhone SE：别让画质那排把弹层撑宽 */
 .sheet .seg button { min-width: 0; padding: 0 4px; }
 body.sheet-open { overflow: hidden; }
+
+/* SelfRC for Windows 才有的部分（bridge.js 给 body 加 .win） */
+body:not(.win) .win-only { display: none !important; }
+body[data-view="setup"] .v-setup { display: grid; }
+.opt-row { --r: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 16px; background: var(--fill); border-radius: var(--r); font-size: 15px; cursor: pointer; }
+@supports (corner-shape: squircle) { .opt-row { corner-shape: squircle; border-radius: calc(var(--r) * 1.7); } }
+.keylogin { display: grid; gap: 10px; margin-top: 6px; }
+.keylogin .or { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 13px; color: var(--ink2); }
+.keylogin .or::before, .keylogin .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.key-row { display: flex; gap: 8px; }
+.key-row .inp { flex: 1; min-width: 0; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.host .hrow { min-height: 74px; }
+.host .hrow .ri { --r: 12px; width: 44px; height: 44px; background: var(--fill); color: var(--ink); }
+.host .hrow .ri .i { width: 24px; height: 24px; }
+.host .t { flex: 1; min-width: 0; }
+.host .name { display: block; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host .sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; color: var(--ink2); }
+.host .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mute); flex: none; }
+.host .dot.on { background: var(--switch-on); box-shadow: 0 0 0 3px var(--ok-bg); }
+.host .row .k { flex: 1; }
+.host .btn.sm { flex: none; }
+.host .ri.pri { background: var(--pri); color: var(--pri-ink); }
+.host button.row .s { color: var(--mute); width: 18px; height: 18px; }
+.note-line { margin: 8px 16px 0; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+#hostSec .seg button { min-width: 0; padding: 0 4px; }
+.btn.armed { background: var(--bad-bg); color: var(--bad); }

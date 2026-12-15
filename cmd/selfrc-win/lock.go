@@ -16,7 +16,10 @@ import (
 // folders on a second drive do not give ("Access is denied" on D:\), so
 // the Tailscale folder is deliberately not named "tailscale" (that name
 // is what turns Tailscale's version on).
-func lockDir(dir string) error {
+//
+// usersRead also lets every local user read (the service's public folder,
+// where the window finds the engine).
+func lockDir(dir string, usersRead bool) error {
 	tok := windows.GetCurrentProcessToken()
 	user, err := tok.GetTokenUser()
 	if err != nil {
@@ -42,11 +45,21 @@ func lockDir(dir string) error {
 			},
 		}
 	}
-	acl, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{
+	entries := []windows.EXPLICIT_ACCESS{
 		full(user.User.Sid, windows.TRUSTEE_IS_USER),
 		full(admins, windows.TRUSTEE_IS_WELL_KNOWN_GROUP),
 		full(system, windows.TRUSTEE_IS_WELL_KNOWN_GROUP),
-	}, nil)
+	}
+	if usersRead {
+		users, err := windows.CreateWellKnownSid(windows.WinBuiltinUsersSid)
+		if err != nil {
+			return err
+		}
+		r := full(users, windows.TRUSTEE_IS_WELL_KNOWN_GROUP)
+		r.AccessPermissions = windows.GENERIC_READ | windows.GENERIC_EXECUTE
+		entries = append(entries, r)
+	}
+	acl, err := windows.ACLFromEntries(entries, nil)
 	if err != nil {
 		return err
 	}
@@ -55,13 +68,23 @@ func lockDir(dir string) error {
 		nil, nil, acl, nil)
 }
 
-// singleInstance reports whether this is the only SelfRC sharing this
-// computer. The mutex lives as long as the process; Windows drops it when
-// the process ends, however it ends.
-func singleInstance() bool {
+// hostLock makes sure only one engine shares this computer. release gives
+// the lock up; Windows also drops it when the process ends, however it
+// ends. One made by the service's engine (SYSTEM) cannot even be opened by
+// a normal account: that counts as taken too.
+func hostLock() (release func(), ok bool) {
 	name, _ := windows.UTF16PtrFromString(`Global\SelfRC-host`)
-	_, err := windows.CreateMutex(nil, false, name)
-	return err != windows.ERROR_ALREADY_EXISTS
+	h, err := windows.CreateMutex(nil, false, name)
+	if err == windows.ERROR_ALREADY_EXISTS || err == windows.ERROR_ACCESS_DENIED {
+		if h != 0 {
+			windows.CloseHandle(h)
+		}
+		return nil, false
+	}
+	if err != nil {
+		return func() {}, true // cannot tell; go ahead
+	}
+	return func() { windows.CloseHandle(h) }, true
 }
 
 // openURL opens a web page in the default browser.

@@ -655,3 +655,10 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// Static is the console's shared files (app.css, theme.js, squircle.js...);
+// SelfRC for Windows also uses them for its own window.
+func Static() fs.FS {
+	sub, _ := fs.Sub(staticFS, "static")
+	return sub
+}

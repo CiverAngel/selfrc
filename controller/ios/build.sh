@@ -31,7 +31,7 @@ gomobile bind -target=ios,iossimulator -iosversion=16.4 -tags ts_omit_logtail -l
 
 # 2. App pages: the same set the Android build packs (controller/android/build.py).
 rm -rf "$BUILD/ui" && mkdir -p "$BUILD/ui"
-cp "$ROOT"/controller/ui/* "$BUILD/ui/"
+cp "$ROOT"/controller/ui/*.html "$ROOT"/controller/ui/*.js "$ROOT"/controller/ui/*.css "$BUILD/ui/"
 for f in app.css theme.js squircle.js; do cp "$ROOT/internal/web/static/$f" "$BUILD/ui/"; done
 # Licenses travel with the app (tools/make_notices.py writes the notices).
 for f in THIRD_PARTY_NOTICES.txt LICENSE; do

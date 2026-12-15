@@ -43,11 +43,12 @@ const DevicePrefix = "selfrc-"
 const proxyCookie = "selfrc_app"
 
 var (
-	mu      sync.Mutex
-	srv     *tsnet.Server
-	lc      *local.Client
-	logger  *log.Logger
-	proxies = map[string]*proxy{} // by device DNS name
+	mu       sync.Mutex
+	srv      *tsnet.Server
+	lc       *local.Client
+	logger   *log.Logger
+	proxies  = map[string]*proxy{} // by device DNS name
+	attached bool                  // srv belongs to the caller of Attach
 )
 
 // Start brings up the embedded Tailscale node. dir must be app-private
@@ -83,6 +84,29 @@ func Start(dir, hostname string) error {
 	}
 	srv, lc = s, c
 	logger.Printf("started as %q", hostname)
+	return nil
+}
+
+// Attach uses a Tailscale node that is already running instead of starting
+// one: SelfRC for Windows shares the computer and controls other devices
+// with the same login. dir holds prefs.json and core.log. The node stays
+// the caller's: Logout signs out but does not close it, Stop leaves it.
+func Attach(s *tsnet.Server, dir string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if srv != nil {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	c, err := s.LocalClient()
+	if err != nil {
+		return err
+	}
+	logger = openLog(filepath.Join(dir, "core.log"))
+	loadPrefs(filepath.Join(dir, "prefs.json"))
+	srv, lc, attached = s, c, true
 	return nil
 }
 
@@ -223,7 +247,14 @@ func Logout() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	err := c.Logout(ctx)
-	Stop()
+	mu.Lock()
+	keep := attached
+	mu.Unlock()
+	if keep {
+		CloseProxies()
+	} else {
+		Stop()
+	}
 	return err
 }
 
@@ -250,8 +281,10 @@ func Stop() {
 	defer mu.Unlock()
 	closeProxiesLocked()
 	if srv != nil {
-		srv.Close()
-		srv, lc = nil, nil
+		if !attached {
+			srv.Close()
+		}
+		srv, lc, attached = nil, nil, false
 	}
 }
 

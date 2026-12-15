@@ -28,7 +28,7 @@ rm -rf "$BUILD/SelfrcCore.xcframework"
 gomobile bind -target=iossimulator -iosversion=16.4 -tags ts_omit_logtail -ldflags="-s -w" \
   -o "$BUILD/SelfrcCore.xcframework" ./controller/core
 rm -rf "$BUILD/ui" && mkdir -p "$BUILD/ui"
-cp "$ROOT"/controller/ui/* "$BUILD/ui/"
+cp "$ROOT"/controller/ui/*.html "$ROOT"/controller/ui/*.js "$ROOT"/controller/ui/*.css "$BUILD/ui/"
 for f in app.css theme.js squircle.js; do cp "$ROOT/internal/web/static/$f" "$BUILD/ui/"; done
 cd "$IOS"
 xcodegen generate --quiet

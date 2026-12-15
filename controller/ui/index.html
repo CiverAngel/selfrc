@@ -22,6 +22,10 @@
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14"/><path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.4"/><path d="M12 7.6v.2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-get" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13"/></symbol>
 </svg>
 
 <div class="amb amb-mesh" aria-hidden="true"></div>
@@ -45,6 +49,14 @@
     <div class="who"><svg class="i"><use href="#i-shield"/></svg><span>只在你自己的设备之间加密直连</span></div>
     <button class="btn pri lg block" id="loginBtn" type="button" disabled>正在准备…</button>
     <p class="center-note" id="loginHint" hidden>在浏览器里登录完回到这里，会自动继续。</p>
+    <div class="keylogin win-only">
+      <p class="or"><span>或者用 Tailscale 密钥登录</span></p>
+      <form class="key-row" id="keyForm">
+        <input class="inp pill mono" id="keyInp" placeholder="tskey-auth-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Tailscale 密钥">
+        <button class="btn pri" type="submit">登录</button>
+      </form>
+      <p class="center-note">密钥在 Tailscale 网页后台 Settings → Keys 里生成，不用打开浏览器登录。</p>
+    </div>
   </section>
 </main>
 
@@ -67,8 +79,25 @@
       <li>在要被控制的手机上刷入 SelfRC 模块（Magisk、KernelSU、APatch 都可以）。</li>
       <li>在模块页面登录 Tailscale，用和这里<b>同一个账号</b>。</li>
       <li>回到这里，它会自动出现在列表里，点一下就能看画面。</li>
+      <li class="win-only">电脑：在那台电脑上打开 SelfRC.exe，用同一个账号登录。</li>
     </ol>
   </details>
+
+  <section class="win-only" id="hostSec">
+    <p class="sec">这台电脑</p>
+    <div class="group frost host">
+      <div class="row hrow"><span class="ri"><svg class="i"><use href="#i-pc"/></svg></span>
+        <span class="t"><span class="name" id="hTitle">—</span><span class="sub"><span class="dot" id="hDot"></span><span id="hState">—</span></span></span></div>
+      <div class="row"><span class="ri"><svg class="i"><use href="#i-key"/></svg></span><span class="k">访问口令</span><span class="val" id="hPass">—</span>
+        <button class="btn sm" id="hPassReset" type="button" hidden>重置</button></div>
+      <div class="row"><span class="ri"><svg class="i"><use href="#i-lock"/></svg></span><span class="k">锁屏时也能控制</span><span class="val" id="hSvc">—</span></div>
+      <button class="row" id="installBtn" type="button" hidden><span class="ri pri"><svg class="i"><use href="#i-get"/></svg></span>
+        <span class="k"><b>安装到这台电脑</b></span><svg class="i s"><use href="#i-right"/></svg></button>
+    </div>
+    <p class="note-line" id="hNote">—</p>
+    <p class="sec">别的设备连过来时的画质</p>
+    <div class="seg full" id="hTier" role="group" aria-label="这台电脑的默认画质"><button type="button" data-v="360">360p</button><button type="button" data-v="480">480p</button><button type="button" data-v="720">720p</button><button type="button" data-v="1080">1080p</button><button type="button" data-v="1440">1440p</button><button type="button" data-v="2160">原画</button></div>
+  </section>
 
   <p class="sec">账号</p>
   <div class="group frost">
@@ -78,7 +107,8 @@
 
   <p class="sec">关于</p>
   <div class="group frost">
-    <div class="row"><span class="ri"><svg class="i"><use href="#i-logo"/></svg></span><span class="k">SelfRC 控制端</span><span class="val mono" id="appVer">—</span></div>
+    <div class="row"><span class="ri"><svg class="i"><use href="#i-logo"/></svg></span><span class="k" id="appName">SelfRC 控制端</span><span class="val mono" id="appVer">—</span></div>
+    <button class="row danger win-only" id="uninstallBtn" type="button" hidden><span class="ri"><svg class="i"><use href="#i-trash"/></svg></span><span class="k">从这台电脑卸载 SelfRC</span></button>
   </div>
 </main>
 
@@ -108,6 +138,21 @@
     </div>
   </div>
 </div>
+
+<!-- 电脑版：安装（没装时双击打开先到这里）/ 装好了 / 卸载了 -->
+<main class="v v-setup login">
+  <section class="l-card frost">
+    <div class="l-head">
+      <span class="logo lg"><svg class="i"><use href="#i-logo"/></svg></span>
+      <h1 id="setupH">安装 SelfRC</h1>
+      <p id="setupP">—</p>
+    </div>
+    <div class="who" id="setupWho"><svg class="i"><use href="#i-shield"/></svg><span>Windows 会问「是否允许此应用更改你的设备」，点「是」</span></div>
+    <label class="opt-row" id="deskRow" hidden><span class="k">在桌面放一个图标</span><span class="sw"><input type="checkbox" id="deskChk" checked><span></span></span></label>
+    <button class="btn pri lg block" id="setupBtn" type="button">安装</button>
+    <button class="btn block" id="tryBtn" type="button" hidden>先不安装，直接用</button>
+  </section>
+</main>
 
 <!-- 出错 -->
 <main class="v v-error login">

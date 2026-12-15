@@ -1,16 +1,20 @@
 //go:build windows
 
-// Command selfrc-win is SelfRC for Windows: one program that lets this
-// computer be controlled (from a phone, a browser or another computer) and,
-// later, controls other devices itself.
+// Command selfrc-win is SelfRC for Windows: one program that controls the
+// user's phones and computers and lets this computer be controlled by them.
 //
-//	SelfRC.exe                    double-clicked: share this computer, open the login page if needed
-//	SelfRC.exe host [-dir D]      share this computer (in this window, for now)
+//	SelfRC.exe                    the window (double-click; Start menu)
+//	SelfRC.exe host [-dir D]      share this computer from a terminal, no window
+//	SelfRC.exe install            install (Program Files, service, Start menu)
+//	SelfRC.exe uninstall          uninstall
 //	SelfRC.exe version
+//
+// Used by the program itself: "service" (what Windows starts), "engine"
+// (what the service starts in the console session), "view" (one device's
+// window).
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 )
@@ -18,30 +22,31 @@ import (
 // Version is set at build time.
 var Version = "dev"
 
-// clicked is true when the program was started without a command, which is
-// what a double-click does: then it opens the Tailscale login page by
-// itself and keeps its window open after an error so it can be read.
-var clicked bool
-
 func main() {
 	if len(os.Args) < 2 {
-		clicked = true
-		fmt.Println("SelfRC 正在启动。这个窗口开着，别的设备就能控制这台电脑；关掉窗口就停止。")
-		code := runHost(nil)
-		if code != 0 {
-			fmt.Println("\n按回车键关闭这个窗口。")
-			bufio.NewReader(os.Stdin).ReadString('\n')
-		}
-		os.Exit(code)
+		os.Exit(runApp())
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	var code int
 	switch cmd {
 	case "host":
+		attachConsole()
 		code = runHost(args)
+	case "install":
+		code = runInstall(args)
+	case "uninstall":
+		code = runUninstall(args)
+	case "service":
+		code = runService()
+	case "engine":
+		code = runEngine(args)
+	case "view":
+		code = runView(args)
 	case "version", "--version", "-v":
+		attachConsole()
 		fmt.Println(Version)
 	default:
+		attachConsole()
 		usage()
 		code = 2
 	}
@@ -50,7 +55,9 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `用法：
-  SelfRC.exe                    让别的设备控制这台电脑（双击就是这个）
-  SelfRC.exe host [-dir 目录]   同上，可以指定数据目录
+  SelfRC.exe                    打开 SelfRC（双击就是这个）
+  SelfRC.exe host [-dir 目录]   不开窗口，在这个命令行里让别的设备控制这台电脑
+  SelfRC.exe install            安装到这台电脑（开机自动运行，锁屏也能控制）
+  SelfRC.exe uninstall          从这台电脑卸载
   SelfRC.exe version            版本号`)
 }

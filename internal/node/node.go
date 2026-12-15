@@ -99,6 +99,10 @@ func Start(ctx context.Context, cfg Config) (*Node, error) {
 // Listener is the tailnet-only listener for the console.
 func (n *Node) Listener() net.Listener { return n.ln }
 
+// Server is the Tailscale node itself, for code that also dials out from
+// it (SelfRC for Windows controls other devices through the same login).
+func (n *Node) Server() *tsnet.Server { return n.srv }
+
 // Close shuts the node down.
 func (n *Node) Close() error { return n.srv.Close() }
 

@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"errors"
+	"runtime"
 	"sync"
 	"unicode/utf16"
 	"unsafe"
@@ -87,16 +88,66 @@ func SetDPIAware() {
 	procSetProcessDPIAware.Call()
 }
 
-// injector sends input to the display being shared.
+// injector sends input to the display being shared. SendInput runs on a
+// thread of its own that follows the input desktop (deskFollower), so that
+// typing and clicking also work at the lock screen when SelfRC runs as SYSTEM.
 type injector struct {
 	mu      sync.Mutex
 	disp    Display // where 0..1 maps to
 	buttons map[byte]bool
 	keys    map[uint16]bool
+	calls   chan func()
+	closed  bool
+	desk    deskFollower // only touched on the input thread
 }
 
 func newInjector() *injector {
-	return &injector{buttons: map[byte]bool{}, keys: map[uint16]bool{}}
+	in := &injector{buttons: map[byte]bool{}, keys: map[uint16]bool{}, calls: make(chan func())}
+	go in.loop()
+	return in
+}
+
+func (in *injector) loop() {
+	runtime.LockOSThread() // never unlocked: the thread may sit on another desktop
+	for fn := range in.calls {
+		if in.desk.due() {
+			in.desk.follow()
+		}
+		fn()
+	}
+}
+
+// do runs fn on the input thread (in.mu held). When Windows took none of
+// the input, the desktop may just have switched: look again and retry once.
+func (in *injector) do(fn func() error) error {
+	if in.closed {
+		return nil
+	}
+	run := func(force bool) error {
+		done := make(chan error, 1)
+		in.calls <- func() {
+			if force {
+				in.desk.follow()
+			}
+			done <- fn()
+		}
+		return <-done
+	}
+	err := run(false)
+	if errors.Is(err, ErrInputBlocked) {
+		err = run(true)
+	}
+	return err
+}
+
+// stop ends the input thread (after release).
+func (in *injector) stop() {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.closed {
+		in.closed = true
+		close(in.calls)
+	}
 }
 
 func (in *injector) setDisplay(d Display) {
@@ -169,6 +220,10 @@ func buttonFlags(b byte, down bool) uint32 {
 func (in *injector) apply(m Msg) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
+	return in.do(func() error { return in.applyOn(m) })
+}
+
+func (in *injector) applyOn(m Msg) error {
 	switch m.Type {
 	case TypeMouse:
 		x, y := in.absolute(m.X, m.Y)
@@ -241,6 +296,9 @@ func (in *injector) combo(id byte) error {
 		procLockWorkStation.Call()
 		return nil
 	case ComboCtrlAltDel:
+		if SendSAS != nil {
+			return SendSAS()
+		}
 		if procSendSAS.Find() != nil {
 			return errors.New("这台电脑不支持远程发送 Ctrl+Alt+Del")
 		}
@@ -266,7 +324,7 @@ func (in *injector) combo(id byte) error {
 func (in *injector) release() {
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	in.releaseLocked()
+	in.do(func() error { in.releaseLocked(); return nil })
 }
 
 func (in *injector) releaseLocked() {

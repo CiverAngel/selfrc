@@ -92,12 +92,14 @@
   async function tick() {
     clearTimeout(timer);
     if (paused) return;
+    if (body.dataset.view === "setup") { timer = setTimeout(tick, 1000); return; } // Windows: the install page stays put
     let next = 1000;
     try {
       const st = JSON.parse(await call("state"));
       switch (st.state) {
         case "Running":
           $("user").textContent = st.user || "—";
+          if (WIN && body.dataset.view !== "list") refreshHost();
           show("list");
           await refresh();
           next = 4000;
@@ -309,7 +311,7 @@
     const b = $("logoutBtn");
     if (!armed) {
       b.classList.add("armed");
-      b.querySelector(".k").textContent = "再点一次确认退出";
+      b.querySelector(".k").textContent = native.platform === "windows" ? "再点一次确认退出（别的设备也连不上这台电脑了）" : "再点一次确认退出";
       armed = setTimeout(() => { armed = 0; b.classList.remove("armed"); b.querySelector(".k").textContent = "退出登录"; }, 3000);
       return;
     }
@@ -324,6 +326,161 @@
   };
 
   $("retryBtn").onclick = () => { show("boot"); call("restart").catch(() => {}); tick(); };
+
+  // ---------- SelfRC for Windows: this computer, key login, install ----------
+  // The same program also lets other devices control this computer; the
+  // engine answers "host" with how that side is doing.
+  const WIN = native.platform === "windows";
+  // A button that needs a second click within 3 s (like 退出登录).
+  function armed2(b, text, run, lab = b) {
+    let t = 0;
+    const label = lab.textContent;
+    const reset = () => { clearTimeout(t); t = 0; b.classList.remove("armed"); lab.textContent = label; };
+    b.onclick = () => {
+      if (!t) {
+        b.classList.add("armed");
+        lab.textContent = text;
+        t = setTimeout(reset, 3000);
+        return;
+      }
+      reset();
+      run();
+    };
+  }
+  async function refreshHost() {
+    let h;
+    try { h = JSON.parse(await call("host")); } catch (e) { return; }
+    const up = h.state === "Running";
+    $("hTitle").textContent = h.title;
+    $("hDot").classList.toggle("on", up);
+    $("hState").textContent = !up ? "正在连接 Tailscale…" : h.watching ? "有 " + h.watching + " 台设备正在看" : "别的设备可以控制它";
+    $("hPass").textContent = h.passcode ? "已设置" : "还没设";
+    $("hPassReset").hidden = !h.passcode;
+    const svc = h.mode === "service";
+    $("hSvc").textContent = svc ? "已开启" : "没安装";
+    // A newer SelfRC.exe opened beside the installed one offers to update it.
+    const me = window.selfrcWin || {};
+    const upd = svc && me.version && h.version && me.version !== h.version && !me.installed;
+    $("installBtn").hidden = svc && !upd;
+    $("installBtn").querySelector("b").textContent = upd ? "把这台电脑上的 SelfRC 更新到 v" + me.version : "安装到这台电脑";
+    $("uninstallBtn").hidden = !svc;
+    $("hNote").textContent = (h.passcode ? "" : "还没有访问口令：第一台连进来的设备会让你设一个。")
+      + (svc ? "已经装成系统服务：开机自动运行，不用开着这个窗口，锁屏和管理员确认框也能控制。"
+             : "现在没安装：关掉这个窗口，别的设备就不能控制这台电脑了。安装后开机自动运行，锁屏也能控制。");
+    $("hTier").querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === h.tier));
+  }
+  if (WIN) {
+    $("appName").textContent = "SelfRC for Windows";
+    $("keyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const k = $("keyInp").value.trim();
+      if (!k) { $("keyInp").focus(); return; }
+      const b = $("keyForm").querySelector("button");
+      b.disabled = true;
+      b.textContent = "正在登录…";
+      try {
+        await call("keyLogin", k);
+        $("keyInp").value = "";
+        toast("登录成功");
+        tick();
+      } catch (err) {
+        toast(err.message, "bad");
+      } finally {
+        b.disabled = false;
+        b.textContent = "登录";
+      }
+    });
+    armed2($("hPassReset"), "再点一次", async () => {
+      try {
+        await call("resetPass");
+        toast("口令已清除，下一台连进来的设备会重新设置");
+      } catch (err) { toast(err.message, "bad"); }
+      refreshHost();
+    });
+    $("hTier").addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      try {
+        await call("setTier", b.dataset.v);
+        toast("别的设备下次连过来时用 " + b.textContent);
+      } catch (err) { toast(err.message, "bad"); }
+      refreshHost();
+    });
+    $("installBtn").onclick = () => install();
+    armed2($("uninstallBtn"), "再点一次确认卸载（卸载后别人就控制不了这台电脑）", async () => {
+      setupPage("busy", "正在卸载…");
+      try {
+        await call("uninstall");
+        setupPage("removed");
+      } catch (err) {
+        toast(err.message, "bad");
+        show("list");
+        tick();
+      }
+    }, $("uninstallBtn").querySelector(".k"));
+
+    // The install page: shown when SelfRC.exe is opened and not installed.
+    // After installing, the user decides about the desktop icon.
+    let setupState = "";
+    let canStart = false;
+    const SETUP_P = {
+      ask: "装好后开机自动运行：用手机或别的电脑随时能控制这台电脑，锁屏时也行；在这里也能控制你的手机和别的电脑。",
+      busy: "请在 Windows 弹出的窗口里点「是」。",
+      done: "已经装成系统服务：开机自动运行，关掉这个窗口也能被控制。以后从开始菜单打开 SelfRC。",
+      removed: "SelfRC 已经从这台电脑上移除，别的设备不能再控制它了。",
+    };
+    function setupPage(state, busyText) {
+      setupState = state;
+      $("setupH").textContent = { ask: "安装 SelfRC", busy: busyText || "正在安装…", done: "安装好了", removed: "已经卸载" }[state];
+      $("setupP").textContent = SETUP_P[state];
+      $("setupWho").hidden = state !== "ask";
+      $("deskRow").hidden = state !== "done";
+      $("setupBtn").textContent = { ask: "安装", busy: "请稍候…", done: "完成", removed: "关闭" }[state];
+      $("setupBtn").disabled = state === "busy";
+      $("tryBtn").hidden = state !== "ask" || !canStart;
+      show("setup");
+    }
+    async function install() {
+      const from = body.dataset.view;
+      setupPage("busy");
+      try {
+        await call("install");
+        setupPage("done");
+      } catch (err) {
+        toast(err.message, "bad");
+        if (from === "list") { show("list"); tick(); } else setupPage("ask");
+      }
+    }
+    $("setupBtn").onclick = async () => {
+      if (setupState === "ask") return install();
+      if (setupState === "removed") return call("quit");
+      if (setupState !== "done") return;
+      setupPage("busy", "正在打开…");
+      try {
+        await call("finish", $("deskChk").checked ? "1" : ""); // the window then shows the installed SelfRC
+      } catch (err) {
+        toast(err.message, "bad");
+        setupPage("done");
+      }
+    };
+    $("tryBtn").onclick = async () => {
+      show("boot");
+      try {
+        await call("start");
+      } catch (err) {
+        toast(err.message, "bad");
+        setupPage("ask");
+        return;
+      }
+      tick();
+    };
+    call("app").then((raw) => {
+      const a = JSON.parse(raw);
+      canStart = !!a.canStart;
+      if (a.mode === "setup") setupPage("ask");
+    }).catch(() => {});
+    setInterval(() => { if (body.dataset.view === "list" && !document.hidden) refreshHost(); }, 4000);
+  }
 
   call("app").then((raw) => {
     const a = JSON.parse(raw);

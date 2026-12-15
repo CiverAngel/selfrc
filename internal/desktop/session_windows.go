@@ -126,6 +126,7 @@ func (s *Session) Done() <-chan struct{} { return s.done }
 func (s *Session) Close() {
 	s.cancel()
 	s.input.release()
+	s.input.stop()
 	<-s.done
 }
 
@@ -149,9 +150,14 @@ func (s *Session) emit(ctx context.Context, p scrcpy.Packet) bool {
 // run owns every COM object; they all live on this one OS thread.
 func (s *Session) run(ctx context.Context, ready chan<- error) {
 	defer s.once.Do(func() { close(s.done) })
+	// Never unlocked: the thread may end up on the lock screen's desktop,
+	// and must not go back to Go's pool from there (it ends with run).
 	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	o := s.opts
+	var desk deskFollower
+	if desk.follow() {
+		o.Logf("desktop: capturing the %s desktop", desk.name)
+	}
 
 	if err := winapi.CoInitialize(); err != nil {
 		ready <- err
@@ -280,11 +286,14 @@ func (s *Session) run(ctx context.Context, ready chan<- error) {
 			lostSince = time.Now()
 			o.Logf("desktop: capture: %v", err)
 		}
-		if time.Since(lostSince) > 30*time.Second {
+		if time.Since(lostSince) > 30*time.Second && !lockedOut() {
 			s.fail(fmt.Errorf("截屏一直失败：%w", err))
 			return false
 		}
 		time.Sleep(200 * time.Millisecond)
+		if desk.follow() {
+			o.Logf("desktop: now on the %s desktop", desk.name)
+		}
 		if oerr := open(); oerr == nil {
 			lostSince = time.Time{}
 		}
@@ -343,4 +352,17 @@ func paramSets(au []byte) []byte {
 		}
 	}
 	return out
+}
+
+// lockedOut reports whether the input desktop is one this process may not
+// open: the lock screen while SelfRC is not installed. Then capture waits
+// (the last picture stays) until someone unlocks at the computer, instead
+// of ending the session.
+func lockedOut() bool {
+	h := procOpenInputDesktop.Call(0, 0, desktopAccess)
+	if h == 0 {
+		return true
+	}
+	procCloseDesktop.Call(h)
+	return false
 }
