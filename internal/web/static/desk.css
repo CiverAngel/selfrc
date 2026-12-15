@@ -101,7 +101,9 @@ html body.imm:not(.touch) .dock.show ~ .dock-tab { transform: translate(-50%, -4
 /* 虚拟鼠标的箭头：本机马上画出来，不等电脑的画面传回来 */
 .vcur { position: absolute; z-index: 2; left: 50%; top: 50%; width: 22px; height: 22px; margin: -2px 0 0 -4px; pointer-events: none; display: none; transition: transform .12s; }
 .vcur svg { width: 100%; height: 100%; fill: #fff; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); }
-body.touch.tp .vcur { display: block; }
+body.touch.tp .vcur, body.touch.padUse .vcur { display: block; }
+/* 画面外的空白处是触控板（console.js 里 stage 的手势）：手指不能让页面滚动或缩放 */
+body.touch .stage { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .vcur.hold { transform: scale(1.35); }
 .vcur.hold svg { fill: #ffd60a; }
 

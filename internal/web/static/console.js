@@ -880,7 +880,7 @@
     $$(".modeBtn").forEach((b) => b.addEventListener("click", () => {
       setMode(!tp);
       store("selfrc.deskMouse", tp ? "pad" : "direct");
-      toast(tp ? "虚拟鼠标：手指滑动移动箭头，点一下就是左键" : "直接点：点哪里就点到电脑的哪里", "ok");
+      toast(tp ? "虚拟鼠标：手指滑动移动箭头，点一下就是左键" : "直接点：点哪里就点到电脑的哪里（画面外的空白处还是触控板）", "ok");
     }));
     function showCur() {
       vcur.style.left = cur.x * 100 + "%";
@@ -1068,7 +1068,7 @@
       else if (g.mode !== "two") g.mode = "done";
     }
     function flash() {
-      if (!tp && !lapOn) return;
+      if (!tp && !lapOn && !body.classList.contains("padUse")) return;
       vcur.classList.add("hold");
       setTimeout(() => vcur.classList.remove("hold"), 120);
     }
@@ -1095,6 +1095,48 @@
     screen.addEventListener("pointerup", (e) => { if (fsFirst(e)) return; if (e.pointerType === "touch") touchUp(e); else mouse(e); });
     screen.addEventListener("pointercancel", (e) => { if (fsFirst(e)) return; if (e.pointerType === "touch") touchUp(e); else mouse(e); });
     screen.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // The space around the picture (above and below it on a phone held
+    // upright, beside it when sideways) is a touchpad in either mode: slide
+    // = move the arrow, tap = left click, hold = right click (hold and
+    // slide = drag), two fingers = scroll, two-finger tap = right click.
+    // User, 2026-12-15, after ToDesk: "这几个空白的地方咋不利用好".
+    const stage = screen.parentElement;
+    const offPic = (e) => e.pointerType === "touch" && !screen.contains(e.target);
+    let padUseTimer = 0;
+    function padUse(on) {
+      clearTimeout(padUseTimer);
+      if (on) body.classList.add("padUse");
+      else padUseTimer = setTimeout(() => body.classList.remove("padUse"), 1500);
+    }
+    stage.addEventListener("pointerdown", (e) => {
+      if (!offPic(e)) return;
+      e.preventDefault();
+      if (fsFirst(e)) return;
+      padUse(true);
+      showCur();
+      touchDown(e);
+    });
+    stage.addEventListener("pointermove", (e) => { if (offPic(e) && !fsFirst(e)) touchMove(e); });
+    const stageUp = (e) => {
+      if (!offPic(e) || fsFirst(e)) return;
+      touchUp(e);
+      if (!fingers.size) padUse(false);
+    };
+    stage.addEventListener("pointerup", stageUp);
+    stage.addEventListener("pointercancel", stageUp);
+    stage.addEventListener("contextmenu", (e) => { if (!screen.contains(e.target)) e.preventDefault(); });
+    // Say so once, when there is room for it.
+    if (touch) {
+      setTimeout(() => {
+        const s = stage.getBoundingClientRect(), p = screen.getBoundingClientRect();
+        const room = Math.max(p.top - s.top, s.bottom - p.bottom, p.left - s.left, s.right - p.right);
+        if (room < 60 || load("selfrc.padHint") === "1") return;
+        store("selfrc.padHint", "1");
+        toast("画面外的空白处可以当触控板：滑动移鼠标，点一下是左键，长按是右键，两指滑动是滚动", "ok");
+      }, 2500);
+    }
+
     screen.addEventListener("wheel", (e) => {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 3 : 1 / 100; // lines, pages, pixels
