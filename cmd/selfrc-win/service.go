@@ -22,10 +22,11 @@ import (
 
 // The installed SelfRC runs as a Windows service. The service itself lives
 // in session 0, which has no screen, so it starts the engine
-// ("SelfRC.exe engine") as SYSTEM in the session at the console: the one on
-// the monitor. As SYSTEM the engine can also see and work the lock screen
-// and Windows' "allow changes" prompts. When someone else takes the console
-// (switch user, RDP), the service moves the engine to that session.
+// ("SelfRC.exe engine") as SYSTEM in the session someone uses (chooseSession:
+// the one on the monitor, or a Remote Desktop one). As SYSTEM the engine can
+// also see and work the lock screen and Windows' "allow changes" prompts.
+// When that changes (switch user, Remote Desktop connects or goes away),
+// the service moves the engine to the new session.
 
 const svcName = "SelfRC"
 
@@ -177,7 +178,7 @@ func (s *supervisor) run(ctx context.Context) {
 	defer windows.CloseHandle(s.stop)
 	backoff := time.Second
 	for ctx.Err() == nil {
-		sid := windows.WTSGetActiveConsoleSessionId()
+		sid := chooseSession()
 		if sid == 0xFFFFFFFF { // nobody at the console for a moment (switching)
 			s.wait(ctx, time.Second)
 			continue
@@ -223,7 +224,7 @@ func (s *supervisor) watch(ctx context.Context, p child, sid uint32) string {
 		case <-exited:
 			return "exited"
 		case <-s.pokes:
-			if now := windows.WTSGetActiveConsoleSessionId(); now != sid && now != 0xFFFFFFFF {
+			if now := chooseSession(); now != sid && now != 0xFFFFFFFF {
 				s.halt(p, exited)
 				return fmt.Sprintf("moved to session %d", now)
 			}
@@ -232,6 +233,37 @@ func (s *supervisor) watch(ctx context.Context, p child, sid uint32) string {
 			return "stopped with the service"
 		}
 	}
+}
+
+// chooseSession picks the session to share: the one on the monitor when
+// someone is logged in there; else one someone is using over Remote
+// Desktop (a cloud PC reached with mstsc: its console only shows the
+// sign-in screen); else the monitor's sign-in screen.
+func chooseSession() uint32 {
+	c := windows.WTSGetActiveConsoleSessionId()
+	if c != 0xFFFFFFFF && hasUser(c) {
+		return c
+	}
+	var infos *windows.WTS_SESSION_INFO
+	var n uint32
+	if windows.WTSEnumerateSessions(0, 0, 1, &infos, &n) == nil && infos != nil {
+		defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(infos)))
+		for _, si := range unsafe.Slice(infos, n) {
+			if si.SessionID != 0 && si.State == windows.WTSActive && hasUser(si.SessionID) {
+				return si.SessionID
+			}
+		}
+	}
+	return c
+}
+
+func hasUser(sid uint32) bool {
+	var t windows.Token
+	if windows.WTSQueryUserToken(sid, &t) != nil {
+		return false
+	}
+	t.Close()
+	return true
 }
 
 // halt asks the engine to stop and waits a little; then it ends it.
