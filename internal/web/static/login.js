@@ -40,6 +40,11 @@
     if (me.authed) { location.replace("/" + location.search); return; }
     if (me.device) { $("dev").textContent = me.device; document.title = me.device + " · SelfRC"; }
     $("who").textContent = me.node ? "已确认是你的设备：" + me.node : "已确认是你的设备";
+    if (me.kind === "desktop") {
+      // A Windows computer: its own icon and words.
+      $("logoUse").setAttribute("href", "#i-pc");
+      $("hint").textContent = "口令只保存在这台电脑上，忘了可以在电脑上的 SelfRC 里重置。";
+    }
     setupMode = !!me.setup;
     if (setupMode) {
       $("sub").textContent = "第一次使用，先设置一个访问口令";
@@ -50,7 +55,7 @@
       $("go").textContent = "设置并进入";
     }
     $("pass").focus();
-  }).catch(function () { $("who").textContent = "连不上家里的手机"; });
+  }).catch(function () { $("who").textContent = "连不上这台设备"; });
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();

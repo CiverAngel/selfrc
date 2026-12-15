@@ -20,6 +20,7 @@ import (
 	"github.com/coder/websocket"
 
 	"selfrc/internal/auth"
+	"selfrc/internal/desktop"
 	"selfrc/internal/scrcpy"
 	"selfrc/internal/stream"
 )
@@ -59,6 +60,9 @@ type Deps struct {
 	// tailnet names and addresses are accepted in the Host header.
 	HostAllowed func(host string) bool
 
+	// Kind is "desktop" for a Windows computer (mouse, keyboard, its own
+	// page); empty for a phone.
+	Kind       string
 	DeviceName func() string
 	Version    string                            // module version, e.g. v0.1.13
 	Defaults   func() (tier int, screenOff bool) // what a new session starts with
@@ -75,10 +79,13 @@ type Server struct {
 	d       Deps
 	pages   fs.FS
 	login   []byte
-	console []byte
+	console []byte // the phone page, or the desktop one
 
 	denyMu   sync.Mutex
 	lastDeny time.Time
+
+	blockMu   sync.Mutex
+	lastBlock time.Time // last "input refused" told to a viewer
 }
 
 // New builds the server.
@@ -97,11 +104,17 @@ func New(d Deps) (*Server, error) {
 	if s.login, err = fs.ReadFile(sub, "login.html"); err != nil {
 		return nil, err
 	}
-	if s.console, err = fs.ReadFile(sub, "console.html"); err != nil {
+	page := "console.html"
+	if s.desk() {
+		page = "desk.html"
+	}
+	if s.console, err = fs.ReadFile(sub, page); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
+
+func (s *Server) desk() bool { return s.d.Kind == "desktop" }
 
 type ctxKey struct{}
 
@@ -177,6 +190,13 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) kind() string {
+	if s.desk() {
+		return "desktop"
+	}
+	return "phone"
+}
+
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"setup":   !s.d.Auth.HasPasscode(),
@@ -184,6 +204,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"node":    identity(r).NodeName,
 		"device":  s.d.DeviceName(),
 		"version": s.d.Version,
+		"kind":    s.kind(),
 	}
 	if s.d.Defaults != nil {
 		out["tier"], out["screen_off"] = s.d.Defaults()
@@ -286,6 +307,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 type input struct {
 	T   string  `json:"t"`
 	A   int     `json:"a"`
+	B   int     `json:"b"`
 	ID  int     `json:"id"`
 	X   float64 `json:"x"`
 	Y   float64 `json:"y"`
@@ -354,6 +376,11 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	v := s.d.Hub.JoinWith(joinPrefs(r))
 	defer s.d.Hub.Leave(v)
+	if s.desk() {
+		// A viewer that vanished mid-press must not leave Ctrl or a mouse
+		// button held down on the computer.
+		defer s.d.Hub.Raw(desktop.Release())
+	}
 
 	replies := make(chan []byte, 16)
 	go func() {
@@ -396,7 +423,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		defer wcancel()
 		return c.Write(wctx, typ, b) == nil
 	}
-	hello, _ := json.Marshal(map[string]any{"t": "hello", "device": s.d.DeviceName(), "node": id.NodeName, "version": s.d.Version})
+	hello, _ := json.Marshal(map[string]any{"t": "hello", "device": s.d.DeviceName(), "node": id.NodeName, "version": s.d.Version, "kind": s.kind()})
 	if !write(websocket.MessageText, hello) {
 		return
 	}
@@ -456,6 +483,9 @@ func (s *Server) stats(ctx context.Context, id Identity, v *stream.Viewer) []byt
 
 // handle applies one control message; it returns text worth showing the user.
 func (s *Server) handle(in input) string {
+	if s.desk() {
+		return s.handleDesk(in)
+	}
 	h := s.d.Hub
 	var err error
 	switch in.T {
@@ -514,6 +544,76 @@ func (s *Server) handle(in input) string {
 			return err.Error()
 		}
 		return "手机没响应，稍后再试"
+	}
+	return ""
+}
+
+// handleDesk is handle for a computer: mouse, wheel, keys by their physical
+// position, text, and the shortcuts a browser cannot pass on.
+func (s *Server) handleDesk(in input) string {
+	h := s.d.Hub
+	var err error
+	switch in.T {
+	case "m": // mouse: a 0 down / 1 up / 2 move, b button, x y 0..1
+		if in.A < 0 || in.A > 2 || in.B < 0 || in.B > 3 || !unit(in.X) || !unit(in.Y) {
+			return ""
+		}
+		err = h.Raw(desktop.Mouse(byte(in.A), byte(in.B), clamp(in.X, 0, 1), clamp(in.Y, 0, 1)))
+	case "w": // wheel, in notches (fractions allowed)
+		if !finite(in.DX) || !finite(in.DY) {
+			return ""
+		}
+		err = h.Raw(desktop.Wheel(clamp(in.DX, -20, 20), clamp(in.DY, -20, 20)))
+	case "kb": // a key by KeyboardEvent.code: a 1 down / 0 up
+		scan := desktop.ScanCode(in.K)
+		if scan == 0 {
+			return ""
+		}
+		err = h.Raw(desktop.Key(in.A == 1, scan))
+	case "text":
+		if len(in.S) > desktop.TextMax {
+			return "一次最多发 4000 个字"
+		}
+		err = h.Raw(desktop.Text(in.S))
+	case "combo":
+		id, ok := desktop.Combos[in.K]
+		if !ok {
+			return ""
+		}
+		err = h.Raw(desktop.Combo(id))
+	case "release":
+		err = h.Raw(desktop.Release())
+	case "tier":
+		err = h.SetTier(in.V)
+	case "kf":
+		h.RequestKey()
+	case "env":
+		s.d.Logf("viewer env: %s", printable(in.S, 300))
+		return ""
+	default:
+		return ""
+	}
+	if err != nil {
+		if !errors.Is(err, desktop.ErrInputBlocked) {
+			s.d.Logf("control %s: %v", in.T, err)
+		}
+		switch {
+		case errors.Is(err, stream.ErrNoVideo):
+			return err.Error()
+		case errors.Is(err, desktop.ErrInputBlocked):
+			// Every mouse move fails the same way: say it once in a while.
+			s.blockMu.Lock()
+			defer s.blockMu.Unlock()
+			if time.Since(s.lastBlock) < 8*time.Second {
+				return ""
+			}
+			s.lastBlock = time.Now()
+			return err.Error()
+		}
+		if in.T == "tier" || in.T == "combo" {
+			return err.Error()
+		}
+		return "电脑没响应，稍后再试"
 	}
 	return ""
 }

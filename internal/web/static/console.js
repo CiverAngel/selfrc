@@ -5,6 +5,9 @@
   const root = document.documentElement;
   const video = $("video");
   const screen = $("screen");
+  // desk.html: the other end is a computer (mouse and keyboard), not a phone.
+  const DESK = document.body.classList.contains("desk");
+  const HOST = DESK ? "电脑" : "家里的手机";
 
   // ---------- small helpers ----------
   function bind(name, text) { $$('[data-bind="' + name + '"]').forEach((el) => { el.textContent = text; }); }
@@ -462,7 +465,7 @@
   const amb = $("amb").getContext("2d", { alpha: false });
   setInterval(() => {
     if (hasPicture() && !document.hidden) {
-      try { amb.drawImage(media(), 0, 0, 24, 52); } catch (e) { /* not ready */ }
+      try { amb.drawImage(media(), 0, 0, amb.canvas.width, amb.canvas.height); } catch (e) { /* not ready */ }
     }
   }, 700);
 
@@ -481,7 +484,7 @@
   const want = {};
   {
     const q = new URLSearchParams(location.search);
-    if (/^(120|240|360|480|720)$/.test(q.get("tier") || "")) want.tier = q.get("tier");
+    if (/^(120|240|360|480|720|1080|1440|2160)$/.test(q.get("tier") || "")) want.tier = q.get("tier");
     if (/^[01]$/.test(q.get("off") || "")) want.off = q.get("off");
   }
 
@@ -503,7 +506,7 @@
     const sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws" + (q ? "?" + q : ""));
     ws = sock;
     sock.binaryType = "arraybuffer";
-    veil("正在连接家里的手机…");
+    veil("正在连接" + HOST + "…");
     sock.onopen = () => {
       retry = 0; restartAsked = false; playing = false; received = 0;
       connectedAt = Date.now();
@@ -556,18 +559,21 @@
     });
   }
 
+  // 2160 on a computer is its screen's own size.
+  function tierName(v) { return DESK && v === 2160 ? "原画" : v + "p"; }
+
   function setTierUI(v) {
     $$(".tierSeg button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === v));
-    bind("tier", v + "p");
+    bind("tier", tierName(v));
   }
 
   function onText(m) {
     switch (m.t) {
       case "hello":
-        bind("device", m.device || "家里的手机");
+        bind("device", m.device || HOST);
         bind("node", m.node || "—");
         bind("version", m.version ? (/^\d/.test(m.version) ? "v" : "") + m.version : "—");
-        document.title = (m.device || "家里的手机") + " · SelfRC";
+        document.title = (m.device || HOST) + " · SelfRC";
         break;
       case "init": {
         const p = pickPlayer(m.codec);
@@ -688,58 +694,899 @@
     setTimeout(() => d.remove(), 520);
   }
 
-  screen.addEventListener("pointerdown", (e) => {
-    if (!playing && video.paused) video.play().catch(() => {});
-    if (e.pointerType === "mouse" && e.button !== 0) {
-      if (e.button === 2) send({ t: "key", k: "back" });
-      if (e.button === 1) send({ t: "key", k: "home" });
+  function phoneInput() {
+    screen.addEventListener("pointerdown", (e) => {
+      if (!playing && video.paused) video.play().catch(() => {});
+      if (e.pointerType === "mouse" && e.button !== 0) {
+        if (e.button === 2) send({ t: "key", k: "back" });
+        if (e.button === 1) send({ t: "key", k: "home" });
+        e.preventDefault();
+        return;
+      }
+      const slot = freeSlot();
+      if (slot < 0) return;
+      slots.set(e.pointerId, slot);
+      try { screen.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const p = point(e);
+      send({ t: "touch", a: 0, id: slot, x: p.x, y: p.y });
+      ripple(e);
+      screen.focus({ preventScroll: true });
       e.preventDefault();
-      return;
+    });
+    screen.addEventListener("pointermove", (e) => {
+      const slot = slots.get(e.pointerId);
+      if (slot === undefined) return;
+      moves.set(slot, point(e));
+      if (!moveFrame) moveFrame = requestAnimationFrame(flushMoves);
+    });
+    function up(e) {
+      const slot = slots.get(e.pointerId);
+      if (slot === undefined) return;
+      if (moves.size) { cancelAnimationFrame(moveFrame); flushMoves(); }
+      const p = point(e);
+      send({ t: "touch", a: 1, id: slot, x: p.x, y: p.y });
+      slots.delete(e.pointerId);
     }
-    const slot = freeSlot();
-    if (slot < 0) return;
-    slots.set(e.pointerId, slot);
-    try { screen.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    const p = point(e);
-    send({ t: "touch", a: 0, id: slot, x: p.x, y: p.y });
-    ripple(e);
-    screen.focus({ preventScroll: true });
-    e.preventDefault();
-  });
-  screen.addEventListener("pointermove", (e) => {
-    const slot = slots.get(e.pointerId);
-    if (slot === undefined) return;
-    moves.set(slot, point(e));
-    if (!moveFrame) moveFrame = requestAnimationFrame(flushMoves);
-  });
-  function up(e) {
-    const slot = slots.get(e.pointerId);
-    if (slot === undefined) return;
-    if (moves.size) { cancelAnimationFrame(moveFrame); flushMoves(); }
-    const p = point(e);
-    send({ t: "touch", a: 1, id: slot, x: p.x, y: p.y });
-    slots.delete(e.pointerId);
+    screen.addEventListener("pointerup", up);
+    screen.addEventListener("pointercancel", up);
+    screen.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    let lastWheel = 0;
+    screen.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheel < 40) return;
+      lastWheel = now;
+      const p = point(e);
+      send({ t: "scroll", x: p.x, y: p.y, dx: -Math.sign(e.deltaX), dy: -Math.sign(e.deltaY) });
+    }, { passive: false });
+
+    const keyMap = { Backspace: "del", Enter: "enter", Escape: "back" };
+    screen.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (keyMap[e.key]) { send({ t: "key", k: keyMap[e.key] }); e.preventDefault(); return; }
+      if (e.key.length === 1) { send({ t: "text", s: e.key }); e.preventDefault(); }
+    });
   }
-  screen.addEventListener("pointerup", up);
-  screen.addEventListener("pointercancel", up);
-  screen.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  let lastWheel = 0;
-  screen.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    const now = performance.now();
-    if (now - lastWheel < 40) return;
-    lastWheel = now;
-    const p = point(e);
-    send({ t: "scroll", x: p.x, y: p.y, dx: -Math.sign(e.deltaX), dy: -Math.sign(e.deltaY) });
-  }, { passive: false });
+  // ---------- a computer: mouse, touch as mouse, keyboard ----------
+  // Messages: m (a 0 down / 1 up / 2 move, b 1 left / 2 middle / 3 right,
+  // x y 0..1), w (wheel dx dy in notches), kb (a 1 down / 0 up, k = the
+  // physical key's KeyboardEvent.code), combo, release. See internal/web.
+  //
+  // The picture always fills the window (body.imm) with a floating
+  // toolbar (.dock); everything else lives in the 更多 sheet.
+  // Touch screens get two ways to drive the mouse:
+  //   直接点 (direct): the finger is the pointer, a tap clicks where it lands;
+  //   虚拟鼠标 (touchpad): the finger moves an arrow like a laptop touchpad.
+  // A computer's own browser tucks the toolbar under the top edge; 全屏
+  // also hides the browser's own frame.
+  const body = document.body;
+  // Set by deskInput; pickSide() calls it to place the toolbar.
+  let pickDock = function () {};
 
-  const keyMap = { Backspace: "del", Enter: "enter", Escape: "back" };
-  screen.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-    if (keyMap[e.key]) { send({ t: "key", k: keyMap[e.key] }); e.preventDefault(); return; }
-    if (e.key.length === 1) { send({ t: "text", s: e.key }); e.preventDefault(); }
-  });
+  function deskInput() {
+    const inside = (p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+    const clamp = (p) => ({ x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) });
+    const startPlay = () => { if (!playing && video.paused) video.play().catch(() => {}); };
+    const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+    const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const vcur = $("vcur");
+    let cur = { x: 0.5, y: 0.5 }; // where the computer's pointer is, as far as we know
+
+    // ----- layout -----
+    // Touch only (phone, tablet, iPhone Duo) changes the toolbar and the mouse.
+    const touch = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+    const inApp = /\bSelfRCApp\//.test(navigator.userAgent);
+    body.classList.toggle("touch", touch);
+    let full = false;
+    let dockOff = load("selfrc.dockOff") === "1";
+    // 笔记本模式 (see below): on by hand (lapHand) or because the phone is
+    // half folded with the fold across the middle (lapFold, unless put away
+    // for this fold: lapSnooze).
+    let lapOn = false, lapHand = false, lapSnooze = false;
+    let layLap = function () {};
+    function setImm() {
+      body.classList.add("imm");
+      body.classList.toggle("full", full);
+      body.classList.toggle("dock-off", touch && dockOff);
+      pickSide();
+    }
+    // Toolbar at the bottom or down the right side, whichever leaves the
+    // bigger picture (phones held sideways, the Duo opened up). The sums
+    // match desk.css: bottom takes 86px of height, the side 88px of width.
+    pickDock = function () {
+      layLap();
+      let side = false;
+      if (touch && !dockOff && !lapOn) {
+        const r = saProbe.getBoundingClientRect();
+        const w = innerWidth - r.width, h = innerHeight - r.height;
+        const ar = parseFloat(screen.style.getPropertyValue("--ar")) || 1.6;
+        const bottom = Math.min(w - 16, (h - 102) * ar);
+        const right = Math.min(w - 104, (h - 16) * ar);
+        side = right > bottom * 1.05;
+      }
+      body.classList.toggle("dock-side", body.classList.contains("imm") && touch && !dockOff && side);
+      body.classList.toggle("dock-bottom", body.classList.contains("imm") && touch && !dockOff && !side);
+    };
+    $$(".dockHide").forEach((b) => b.addEventListener("click", () => { dockOff = true; store("selfrc.dockOff", "1"); setImm(); }));
+    $("dockPop").addEventListener("click", () => { dockOff = false; store("selfrc.dockOff", "0"); setImm(); });
+    $$(".sheetBtn").forEach((b) => b.addEventListener("click", () => setSheet(true)));
+    // In the controller app: a way back to the device list from the sheet.
+    if (inApp) $$(".app-only").forEach((a) => { a.hidden = false; });
+
+    // ----- full screen -----
+    // The whole page goes full screen (the toolbar and the sheet stay
+    // usable); where the browser allows it (Chrome / Edge on https or the
+    // controller app's loopback page) it also takes the keys the browser
+    // keeps for itself: Win, Alt+Tab, Esc. Without the API (iPhone) the
+    // filling layout already is as big as it gets.
+    const canFull = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+    function goFull() {
+      document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => {
+        if (!touch) screen.focus({ preventScroll: true });
+        if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
+      }, () => toast("这个浏览器不让全屏", "bad"));
+    }
+    $$(".fsBtn, .fsRow").forEach((b) => {
+      b.hidden = !canFull;
+      b.addEventListener("click", () => {
+        setSheet(false);
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else goFull();
+      });
+    });
+    // Phones and tablets: the first tap on the picture only switches to full
+    // screen (the picture grows, so that tap would land somewhere else). Once
+    // per visit: after leaving full screen the 全屏 button brings it back.
+    // The Android controller app hides the system bars by itself.
+    let autoFull = touch && canFull && !inApp;
+    let fsTap = null; // the finger of that first tap
+    const dock = $("dock");
+    let dockTimer = 0;
+    function peekDock(ms) {
+      dock.classList.add("show");
+      clearTimeout(dockTimer);
+      dockTimer = setTimeout(() => { if (!dock.matches(":hover")) dock.classList.remove("show"); }, ms);
+    }
+    document.addEventListener("fullscreenchange", () => {
+      full = !!document.fullscreenElement;
+      if (full) autoFull = false;
+      if (!full && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+      $$(".fsName").forEach((el) => { el.textContent = full ? "退出全屏" : "全屏"; });
+      $$(".fsIcon").forEach((el) => el.setAttribute("href", full ? "#i-exit-full" : "#i-full"));
+      setImm();
+      if (!touch) peekDock(2500); // show where the way out is, then tuck it away
+    });
+    // Computer: the toolbar comes down when the mouse reaches the top edge
+    // or the small handle up there.
+    document.addEventListener("mousemove", (e) => { if (!touch && e.clientY < 6) peekDock(1500); });
+    dock.addEventListener("mouseleave", () => { if (!touch) peekDock(600); });
+    $("dockTab").addEventListener("mouseenter", () => peekDock(1500));
+    $("dockTab").addEventListener("click", () => peekDock(3000));
+    setImm();
+    if (!touch) peekDock(3000); // once on arrival, so it is clear where everything went
+
+    // ----- mouse mode on touch screens -----
+    let tp = load("selfrc.deskMouse") === "pad";
+    function setMode(pad) {
+      tp = pad;
+      body.classList.toggle("tp", tp);
+      $$(".modeName").forEach((el) => { el.textContent = tp ? "虚拟鼠标" : "直接点"; });
+      $$(".modeIcon").forEach((el) => el.setAttribute("href", tp ? "#i-mouse" : "#i-tap"));
+      showCur();
+      pickSide();
+    }
+    $$(".modeBtn").forEach((b) => b.addEventListener("click", () => {
+      setMode(!tp);
+      store("selfrc.deskMouse", tp ? "pad" : "direct");
+      toast(tp ? "虚拟鼠标：手指滑动移动箭头，点一下就是左键" : "直接点：点哪里就点到电脑的哪里", "ok");
+    }));
+    function showCur() {
+      vcur.style.left = cur.x * 100 + "%";
+      vcur.style.top = cur.y * 100 + "%";
+    }
+    setMode(tp);
+
+    // Pointer moves go out at most once per frame.
+    let movePt = null, moveRaf = 0;
+    function sendMove() { moveRaf = 0; if (movePt) send({ t: "m", a: 2, b: 0, x: movePt.x, y: movePt.y }); movePt = null; }
+    function queueMove(p) { cur = p; movePt = p; if (!moveRaf) moveRaf = requestAnimationFrame(sendMove); }
+    function flushMove() { if (moveRaf) { cancelAnimationFrame(moveRaf); sendMove(); } }
+    function button(b, down, p) { cur = p; send({ t: "m", a: down ? 0 : 1, b: b, x: p.x, y: p.y }); }
+    function click(b, p) { button(b, true, p); button(b, false, p); }
+
+    // Wheel: notches add up and go out once per frame.
+    let wx = 0, wy = 0, wheelRaf = 0;
+    function queueWheel(dx, dy) {
+      wx += dx; wy += dy;
+      if (wheelRaf) return;
+      wheelRaf = requestAnimationFrame(() => {
+        wheelRaf = 0;
+        flushMove();
+        if (Math.abs(wx) >= 0.05 || Math.abs(wy) >= 0.05) send({ t: "w", dx: wx, dy: wy });
+        wx = 0; wy = 0;
+      });
+    }
+
+    // The picture's size on the page, for turning finger travel into pointer travel.
+    function picture() {
+      const el = media();
+      const r = el.getBoundingClientRect();
+      const vw = el === canvas ? canvas.width : video.videoWidth, vh = el === canvas ? canvas.height : video.videoHeight;
+      if (!vw || !vh) return { w: r.width || 1, h: r.height || 1 };
+      const s = Math.min(r.width / vw, r.height / vh);
+      return { w: vw * s || 1, h: vh * s || 1 };
+    }
+
+    // ----- mouse and pen: buttons by e.buttons (1 left, 2 right, 4 middle) -----
+    const BITS = [[1, 1], [4, 2], [2, 3]];
+    let mask = 0;
+    function mouse(e) {
+      const p = point(e);
+      const m = e.buttons & 7;
+      if (m !== mask) {
+        if (!mask && !inside(p)) return; // a press on the black bars around the picture
+        flushMove();
+        const c = clamp(p);
+        for (const [bit, b] of BITS) {
+          if ((m & bit) !== (mask & bit)) button(b, !!(m & bit), c);
+        }
+        if (!mask && m) {
+          try { screen.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          screen.focus({ preventScroll: true });
+          startPlay();
+        }
+        mask = m;
+        e.preventDefault();
+        return;
+      }
+      if (mask || inside(p)) queueMove(clamp(p));
+    }
+
+    // ----- touch -----
+    const fingers = new Map(); // pointerId -> {x0, y0, x, y} in page pixels
+    let gest = null;           // the gesture under way: {mode, p, ...}
+    let lastTap = null;        // direct mode: so a double tap lands as a double click
+    let holdTimer = 0;
+    const now = () => performance.now();
+    function centre() {
+      let x = 0, y = 0;
+      fingers.forEach((f) => { x += f.x; y += f.y; });
+      return { x: x / fingers.size, y: y / fingers.size };
+    }
+    function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+
+    // pad: touchpad behaviour (虚拟鼠标, or the laptop mode's touchpad).
+    function touchDown(e) {
+      const pad = tp || e.currentTarget !== screen;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      fingers.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      startPlay();
+      clearTimeout(holdTimer);
+      if (fingers.size === 1) {
+        if (pad) {
+          // Touchpad: nothing happens yet; a hold arms dragging (or a right click).
+          gest = { mode: "press", t: now(), pad: true };
+          holdTimer = setTimeout(() => {
+            if (!gest || gest.mode !== "press") return;
+            gest.mode = "hold";
+            vcur.classList.add("hold");
+            buzz();
+          }, 450);
+          return;
+        }
+        let p = clamp(point(e));
+        // Windows wants both clicks of a double click within a few pixels;
+        // a finger is not that exact, so a quick second tap reuses the first spot.
+        if (lastTap && now() - lastTap.t < 450 && Math.hypot(e.clientX - lastTap.cx, e.clientY - lastTap.cy) < 28) p = lastTap.p;
+        gest = { mode: "press", p: p, cx: e.clientX, cy: e.clientY, pad: false };
+        queueMove(p);
+        flushMove();
+        ripple(e);
+        holdTimer = setTimeout(() => {
+          if (!gest || gest.mode !== "press") return;
+          gest.mode = "done";
+          click(3, gest.p);
+          buzz();
+        }, 550);
+      } else if (fingers.size === 2 && gest) {
+        if (gest.mode === "drag") { flushMove(); button(1, false, cur); }
+        vcur.classList.remove("hold");
+        const c = centre();
+        gest = { mode: "two", t0: now(), moved: false, cx: c.x, cy: c.y, pad: gest.pad };
+      }
+    }
+
+    function touchMove(e) {
+      const f = fingers.get(e.pointerId);
+      if (!f || !gest) return;
+      const px = f.x, py = f.y;
+      f.x = e.clientX; f.y = e.clientY;
+      if (gest.mode === "two") {
+        const c = centre();
+        const dx = c.x - gest.cx, dy = c.y - gest.cy;
+        if (!gest.moved && Math.hypot(dx, dy) < 10) return;
+        gest.moved = true;
+        gest.cx = c.x; gest.cy = c.y;
+        // Like a phone: fingers go up, the page follows them up (wheel down).
+        queueWheel(-dx / 40, dy / 40);
+        return;
+      }
+      const far = Math.hypot(f.x - f.x0, f.y - f.y0) >= 9;
+      if (gest.pad) {
+        if (gest.mode === "press") { if (!far) return; clearTimeout(holdTimer); gest.mode = "move"; }
+        else if (gest.mode === "hold") { if (!far) return; gest.mode = "drag"; button(1, true, cur); }
+        if (gest.mode !== "move" && gest.mode !== "drag") return;
+        const t = now();
+        nudge(f.x - px, f.y - py, t - gest.t);
+        gest.t = t;
+        return;
+      }
+      if (gest.mode === "press") {
+        if (!far) return;
+        clearTimeout(holdTimer);
+        gest.mode = "drag";
+        button(1, true, gest.p); // press where the finger went down
+      }
+      if (gest.mode === "drag") queueMove(clamp(point(e)));
+    }
+
+    // Touchpad travel: the arrow follows the finger, faster when the finger
+    // moves fast (small careful moves stay precise).
+    function nudge(dx, dy, dt) {
+      const gain = 1.1 + Math.min(2.4, (Math.hypot(dx, dy) / Math.max(1, dt)) * 1.6);
+      const pic = picture();
+      queueMove(clamp({ x: cur.x + dx * gain / pic.w, y: cur.y + dy * gain / pic.h }));
+      showCur();
+    }
+
+    function touchUp(e) {
+      if (!fingers.delete(e.pointerId) || !gest) return;
+      clearTimeout(holdTimer);
+      const g = gest, ok = e.type === "pointerup";
+      if (g.mode === "press" && ok) {
+        if (g.pad) click(1, cur);
+        else {
+          click(1, g.p);
+          lastTap = { t: now(), cx: g.cx, cy: g.cy, p: g.p };
+        }
+        flash();
+      } else if (g.mode === "hold" && ok) {
+        click(3, cur); // touchpad: held without sliding
+        flash();
+      } else if (g.mode === "drag") {
+        flushMove();
+        button(1, false, cur);
+      } else if (g.mode === "two" && !g.moved && ok && now() - g.t0 < 350) {
+        click(3, g.pad ? cur : clamp(point(e)));
+        g.moved = true; // once, not again when the second finger lifts
+        flash();
+      }
+      vcur.classList.remove("hold");
+      if (fingers.size === 0) gest = null;
+      else if (g.mode !== "two") g.mode = "done";
+    }
+    function flash() {
+      if (!tp && !lapOn) return;
+      vcur.classList.add("hold");
+      setTimeout(() => vcur.classList.remove("hold"), 120);
+    }
+
+    // Full screen needs a finger lifted (a finger going down does not count
+    // as a user action), so the first tap is held back until it ends.
+    function fsFirst(e) {
+      if (e.pointerType !== "touch") return false;
+      if (e.type === "pointerdown") {
+        if (!autoFull || fsTap !== null || fingers.size || document.fullscreenElement) return false;
+        autoFull = false;
+        fsTap = e.pointerId;
+        return true;
+      }
+      if (e.pointerId !== fsTap) return false;
+      if (e.type !== "pointermove") {
+        fsTap = null;
+        if (e.type === "pointerup") goFull();
+      }
+      return true;
+    }
+    screen.addEventListener("pointerdown", (e) => { e.preventDefault(); if (fsFirst(e)) return; if (e.pointerType === "touch") touchDown(e); else mouse(e); });
+    screen.addEventListener("pointermove", (e) => { if (fsFirst(e)) return; if (e.pointerType === "touch") touchMove(e); else mouse(e); });
+    screen.addEventListener("pointerup", (e) => { if (fsFirst(e)) return; if (e.pointerType === "touch") touchUp(e); else mouse(e); });
+    screen.addEventListener("pointercancel", (e) => { if (fsFirst(e)) return; if (e.pointerType === "touch") touchUp(e); else mouse(e); });
+    screen.addEventListener("contextmenu", (e) => e.preventDefault());
+    screen.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 3 : 1 / 100; // lines, pages, pixels
+      queueWheel(e.deltaX * unit, -e.deltaY * unit);
+    }, { passive: false });
+
+    // Left / right buttons on the toolbar (virtual mouse): hold one and slide
+    // a finger on the picture to drag.
+    $$("[data-mbtn]").forEach((b) => {
+      const which = Number(b.dataset.mbtn);
+      let down = false;
+      const release = () => { if (!down) return; down = false; b.classList.remove("down"); flushMove(); button(which, false, cur); };
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); // keep the on-screen keyboard up
+        try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        down = true; b.classList.add("down");
+        flushMove();
+        button(which, true, cur);
+        flash();
+      });
+      b.addEventListener("pointerup", release);
+      b.addEventListener("pointercancel", release);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
+
+    // ----- keyboard: every key as the physical key it is -----
+    const keys = new Set();
+    function key(e, down) {
+      if (!e.code || e.isComposing) return;
+      e.preventDefault();
+      if (down) keys.add(e.code); else keys.delete(e.code);
+      send({ t: "kb", a: down ? 1 : 0, k: e.code });
+    }
+    screen.addEventListener("keydown", (e) => key(e, true));
+    screen.addEventListener("keyup", (e) => key(e, false));
+    // Leaving the page or the picture mid-press must not leave a key down there.
+    function releaseAll() {
+      if (!keys.size && !mask) return;
+      keys.clear(); mask = 0;
+      send({ t: "release" });
+    }
+    screen.addEventListener("blur", releaseAll);
+    addEventListener("blur", releaseAll);
+    // Ctrl+W and the like still go to this browser: ask before the page goes
+    // away while typing into the computer (not inside the controller app,
+    // which leaves the page on purpose).
+    if (!/\bSelfRCApp\//.test(navigator.userAgent)) {
+      addEventListener("beforeunload", (e) => {
+        if (document.activeElement === screen && ws) { e.preventDefault(); e.returnValue = ""; }
+      });
+    }
+
+    // ----- touch screens: the on-screen keyboard and a row of PC keys -----
+    // Typed text arrives through a hidden input. It always holds two spaces
+    // so Backspace has something to delete (keyboards send nothing for
+    // Backspace in an empty field). A hardware keyboard on the phone sends
+    // real key codes, which go out as keys like on a computer.
+    const sink = $("kbd");
+    const kbar = $("kbar");
+    const PAD = "  ";
+    let composing = false;
+    const mods = new Set(); // Ctrl / Alt / Shift / Win tapped on the row, for the next key
+    function resetSink() { sink.value = PAD; try { sink.setSelectionRange(PAD.length, PAD.length); } catch (e) { /* ignore */ } }
+    function setMods() { $$("[data-mod]").forEach((b) => b.classList.toggle("on", mods.has(b.dataset.mod))); }
+    // press sends one key with whatever modifiers are latched, then lets them go.
+    function press(code) {
+      const held = Array.from(mods);
+      held.forEach((m) => send({ t: "kb", a: 1, k: m }));
+      send({ t: "kb", a: 1, k: code });
+      send({ t: "kb", a: 0, k: code });
+      held.reverse().forEach((m) => send({ t: "kb", a: 0, k: m }));
+      if (held.length) { mods.clear(); setMods(); }
+    }
+    // The key a typed character sits on (US layout), for Ctrl+C and friends.
+    function codeOf(ch) {
+      if (/^[a-z]$/i.test(ch)) return "Key" + ch.toUpperCase();
+      if (/^[0-9]$/.test(ch)) return "Digit" + ch;
+      return { " ": "Space", "-": "Minus", "=": "Equal", "[": "BracketLeft", "]": "BracketRight", ";": "Semicolon", "'": "Quote", ",": "Comma", ".": "Period", "/": "Slash", "\\": "Backslash", "`": "Backquote" }[ch] || "";
+    }
+    function flushSink() {
+      const v = sink.value;
+      if (v.length < PAD.length) {
+        for (let i = v.length; i < PAD.length; i++) press("Backspace");
+      } else if (v.length > PAD.length) {
+        const text = v.slice(PAD.length);
+        const code = mods.size && text.length === 1 ? codeOf(text) : "";
+        if (code) press(code);
+        else {
+          send({ t: "text", s: text });
+          if (mods.size) { mods.clear(); setMods(); }
+        }
+      }
+      resetSink();
+    }
+    sink.addEventListener("compositionstart", () => { composing = true; });
+    sink.addEventListener("compositionend", () => { composing = false; flushSink(); });
+    sink.addEventListener("input", () => { if (!composing) flushSink(); });
+    const hw = new Set(); // hardware keys held down
+    sink.addEventListener("keydown", (e) => {
+      if (e.isComposing || composing) return;
+      if (e.code && e.code !== "Unidentified" && e.keyCode !== 229) {
+        // A real keyboard: the key itself, like on a computer.
+        e.preventDefault();
+        hw.add(e.code);
+        send({ t: "kb", a: 1, k: e.code });
+        return;
+      }
+      const special = { Enter: "Enter", Tab: "Tab", Escape: "Escape", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight" };
+      if (special[e.key]) { e.preventDefault(); press(special[e.key]); }
+    });
+    sink.addEventListener("keyup", (e) => {
+      if (!hw.has(e.code)) return;
+      e.preventDefault();
+      hw.delete(e.code);
+      send({ t: "kb", a: 0, k: e.code });
+    });
+    // Keep the row on top of the keyboard: place it by the visual viewport.
+    function placeKbar() {
+      const vv = window.visualViewport;
+      root.style.setProperty("--vvh", (vv ? vv.height : innerHeight) + "px");
+      root.style.setProperty("--vvt", (vv ? vv.offsetTop : 0) + "px");
+    }
+    if (window.visualViewport) {
+      visualViewport.addEventListener("resize", placeKbar);
+      visualViewport.addEventListener("scroll", placeKbar);
+    }
+    function kbdShown(on) {
+      if (on) placeKbar();
+      kbar.hidden = !on;
+      body.classList.toggle("kbd", on);
+      $$(".kbdBtn").forEach((b) => b.classList.toggle("on", on));
+    }
+    sink.addEventListener("focus", () => kbdShown(true));
+    sink.addEventListener("blur", () => {
+      kbdShown(false);
+      hw.forEach((c) => send({ t: "kb", a: 0, k: c }));
+      hw.clear();
+    });
+    $$(".kbdBtn").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => e.preventDefault()); // a tap must not blur the input first
+      b.addEventListener("click", () => {
+        if (document.activeElement === sink) { sink.blur(); kbdShown(false); return; }
+        resetSink();
+        sink.focus({ preventScroll: true });
+        // Some browsers skip the focus event (window not in front): show the row anyway.
+        if (document.activeElement === sink) kbdShown(true);
+      });
+    });
+    // The row's buttons must not take the focus (the keyboard would close).
+    kbar.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+    $$("[data-mod]").forEach((b) => b.addEventListener("click", () => {
+      const m = b.dataset.mod;
+      if (mods.has(m)) mods.delete(m); else mods.add(m);
+      setMods();
+    }));
+    $$("[data-key]").forEach((b) => b.addEventListener("click", () => press(b.dataset.key)));
+    $("kdone").addEventListener("click", () => { sink.blur(); kbdShown(false); });
+
+    // ----- 笔记本模式: the picture on top, a PC keyboard and a touchpad below -----
+    // For a foldable held upright and half folded (the fold across the
+    // middle: Apple's "laptop" pose), or turned on by hand on any phone.
+    // Keys go out as the physical keys they are, so the computer's own
+    // input method types Chinese. Modifiers: hold one and tap a key, or tap
+    // it first (it stays down, highlighted, until the next key).
+    const lap = $("lap"), lkeys = $("lkeys"), lpad = $("lpad"), lapSw = $("lapSw");
+    const K = (code, label, top, w, cls) => ({ code: code, label: label, top: top || "", w: w || 1, cls: cls || "" });
+    const letters = (s) => s.split("").map((c) => K("Key" + c, c));
+    const LAP_ROWS = [
+      [K("Escape", "Esc", "", 1.5, "fn")].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => K("F" + n, "F" + n, "", 1, "fn sm")), [K("Delete", "Del", "", 1.5, "fn")]),
+      [K("Backquote", "`", "~")].concat("1234567890".split("").map((d, i) => K("Digit" + d, d, "!@#$%^&*()"[i])), [K("Minus", "-", "_"), K("Equal", "=", "+"), K("Backspace", "⌫", "", 2, "fn")]),
+      [K("Tab", "Tab", "", 1.5, "fn")].concat(letters("QWERTYUIOP"), [K("BracketLeft", "[", "{"), K("BracketRight", "]", "}"), K("Backslash", "\\", "|", 1.5)]),
+      [K("CapsLock", "Caps", "", 1.75, "fn")].concat(letters("ASDFGHJKL"), [K("Semicolon", ";", ":"), K("Quote", "'", "\""), K("Enter", "Enter", "", 2.25, "fn")]),
+      [K("ShiftLeft", "Shift", "", 2.25, "fn")].concat(letters("ZXCVBNM"), [K("Comma", ",", "<"), K("Period", ".", ">"), K("Slash", "/", "?"), K("ShiftRight", "Shift", "", 2.75, "fn")]),
+      [K("ControlLeft", "Ctrl", "", 1.5, "fn"), K("MetaLeft", "Win", "", 1.25, "fn"), K("AltLeft", "Alt", "", 1.25, "fn"), K("Space", "滑动 = 鼠标", "", 5.5, "space"),
+        K("AltRight", "Alt", "", 1.25, "fn"), K("ControlRight", "Ctrl", "", 1.25, "fn"), K("ArrowLeft", "←"), "updown", K("ArrowRight", "→")],
+    ];
+    const MODS = new Set(["ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft"]);
+    function keyEl(k) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lk" + (k.cls ? " " + k.cls : "") + (k.top ? " tall" : "");
+      b.dataset.lk = k.code;
+      if (k.w !== 1) b.style.setProperty("--w", k.w);
+      if (k.top) { const s = document.createElement("small"); s.textContent = k.top; b.append(s); }
+      const l = document.createElement("span");
+      l.textContent = k.label;
+      b.append(l);
+      if (k.code === "Space") b.setAttribute("aria-label", "空格");
+      return b;
+    }
+    LAP_ROWS.forEach((row) => {
+      const r = document.createElement("div");
+      r.className = "lrow";
+      row.forEach((k) => {
+        if (k !== "updown") { r.append(keyEl(k)); return; }
+        const ud = document.createElement("div");
+        ud.className = "lud";
+        ud.append(keyEl(K("ArrowUp", "↑")), keyEl(K("ArrowDown", "↓")));
+        r.append(ud);
+      });
+      lkeys.append(r);
+    });
+
+    const kb = (code, down) => send({ t: "kb", a: down ? 1 : 0, k: code });
+    const lapPress = new Map(); // finger -> {code, el, rep, sp, gone}
+    const lapMods = new Map();  // modifier -> {finger (null once lifted), used, latched}
+    function modsUI() {
+      lkeys.querySelectorAll("[data-lk]").forEach((el) => {
+        const m = lapMods.get(el.dataset.lk);
+        el.classList.toggle("on", !!(m && m.latched));
+      });
+    }
+    // A key went down: the modifiers held with it count as used (they go up
+    // with their finger); latched ones go up after the key.
+    function useMods() { lapMods.forEach((m) => { m.used = true; }); }
+    function dropLatched() {
+      let n = 0;
+      lapMods.forEach((m, code) => { if (m.latched && m.finger === null) { kb(code, false); lapMods.delete(code); n++; } });
+      if (n) modsUI();
+    }
+    lkeys.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const el = e.target.closest("[data-lk]");
+      if (!el) return;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      startPlay();
+      const code = el.dataset.lk;
+      if (MODS.has(code)) {
+        const m = lapMods.get(code);
+        if (m && m.latched) { // tapped again: let it go
+          kb(code, false);
+          lapMods.delete(code);
+          modsUI();
+          lapPress.set(e.pointerId, { code: code, el: el, gone: true });
+          return;
+        }
+        if (m) return; // already held by another finger
+        kb(code, true);
+        lapMods.set(code, { finger: e.pointerId, used: false, latched: false });
+        el.classList.add("down");
+        lapPress.set(e.pointerId, { code: code, el: el });
+        return;
+      }
+      el.classList.add("down");
+      if (code === "Space") {
+        // Space doubles as a touchpad (like Ferry): slide on it to move the pointer.
+        lapPress.set(e.pointerId, { code: code, el: el, sp: { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: now(), moved: false } });
+        return;
+      }
+      useMods();
+      kb(code, true);
+      const p = { code: code, el: el, rep: 0 };
+      // Held down: repeat like a real keyboard (Windows does not repeat keys sent to it).
+      if (code !== "CapsLock") p.rep = setTimeout(function again() { kb(code, true); p.rep = setTimeout(again, 45); }, 420);
+      lapPress.set(e.pointerId, p);
+    });
+    lkeys.addEventListener("pointermove", (e) => {
+      const p = lapPress.get(e.pointerId);
+      if (!p || !p.sp) return;
+      const s = p.sp;
+      if (!s.moved) {
+        if (Math.hypot(e.clientX - s.x0, e.clientY - s.y0) < 8) return;
+        s.moved = true;
+        p.el.classList.remove("down");
+      }
+      const t = now();
+      nudge(e.clientX - s.x, e.clientY - s.y, t - s.t);
+      s.x = e.clientX; s.y = e.clientY; s.t = t;
+    });
+    function lapUp(e) {
+      const p = lapPress.get(e.pointerId);
+      if (!p) return;
+      lapPress.delete(e.pointerId);
+      p.el.classList.remove("down");
+      if (p.gone) return;
+      if (MODS.has(p.code)) {
+        const m = lapMods.get(p.code);
+        if (!m) return;
+        if (m.used || e.type !== "pointerup") { kb(p.code, false); lapMods.delete(p.code); }
+        else { m.latched = true; m.finger = null; } // tapped on its own: stays down for the next key
+        modsUI();
+        return;
+      }
+      if (p.sp) {
+        if (p.sp.moved) { flushMove(); return; }
+        if (e.type !== "pointerup") return;
+        useMods();
+        kb("Space", true);
+        kb("Space", false);
+        dropLatched();
+        return;
+      }
+      clearTimeout(p.rep);
+      kb(p.code, false);
+      dropLatched();
+    }
+    lkeys.addEventListener("pointerup", lapUp);
+    lkeys.addEventListener("pointercancel", lapUp);
+    lkeys.addEventListener("contextmenu", (e) => e.preventDefault());
+    // Nothing may stay pressed on the computer when the page or the mode goes away.
+    function lapReset() {
+      lapPress.forEach((p) => {
+        clearTimeout(p.rep);
+        p.el.classList.remove("down");
+        if (!p.gone && !p.sp && !MODS.has(p.code)) kb(p.code, false);
+      });
+      lapPress.clear();
+      lapMods.forEach((m, code) => kb(code, false));
+      lapMods.clear();
+      modsUI();
+    }
+    addEventListener("blur", lapReset);
+
+    // The touchpad: the same gestures as 虚拟鼠标 (tap = left, two fingers =
+    // wheel, two-finger tap = right, hold then slide = drag), plus the two
+    // buttons under it (hold one and slide to drag).
+    lpad.addEventListener("pointerdown", (e) => { e.preventDefault(); touchDown(e); });
+    lpad.addEventListener("pointermove", touchMove);
+    lpad.addEventListener("pointerup", touchUp);
+    lpad.addEventListener("pointercancel", touchUp);
+    lpad.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    // Where the fold is, in page pixels ({top, bottom} of the gap), when the
+    // phone is half folded with the fold across the screen:
+    //   window.viewport.segments: Safari 27.1 on iPhone Duo (feature flag);
+    //   window.viewportSegments: Chrome on Android foldables;
+    //   window.selfrcFold: set by the iPhone controller app, which then fires "selfrcfold".
+    function halfFolded() {
+      const segs = (window.viewport && window.viewport.segments) || window.viewportSegments;
+      if (segs && segs.length === 2) {
+        const a = segs[0], b = segs[1];
+        const stacked = b.top >= a.bottom - 1 && Math.abs(a.left - b.left) < 2 && Math.abs(a.width - b.width) < 2;
+        const dp = navigator.devicePosture;
+        if (stacked && (!dp || !dp.type || dp.type === "folded")) return { top: a.bottom, bottom: b.top };
+      }
+      const f = window.selfrcFold;
+      if (f && typeof f.top === "number" && typeof f.bottom === "number" && f.top > 80 && f.bottom >= f.top) return { top: f.top, bottom: f.bottom };
+      return null;
+    }
+    layLap = function () {
+      const f = halfFolded();
+      if (!f) lapSnooze = false; // unfolded: the next fold turns it on again
+      const on = lapHand || (!!f && !lapSnooze);
+      if (on !== lapOn) {
+        lapOn = on;
+        if (!on) lapReset();
+        else if (document.activeElement === sink) sink.blur();
+        body.classList.toggle("laptop", on);
+        lap.hidden = !on;
+        lapSw.checked = on;
+        showCur();
+      }
+      if (!on) return;
+      let top, bot;
+      if (f) { top = f.top; bot = f.bottom; }
+      else {
+        const ar = parseFloat(screen.style.getPropertyValue("--ar")) || 1.6;
+        top = bot = Math.round(Math.min(innerHeight * 0.5, innerWidth / ar + 24));
+      }
+      root.style.setProperty("--lap-top", top + "px");
+      root.style.setProperty("--lap-bot", bot + "px");
+      // About half of the lower part for the six rows of keys, the rest for the touchpad.
+      const h = innerHeight - bot - 16 - 30 - 12 - 20;
+      lap.style.setProperty("--kh", Math.max(24, Math.min(44, h * 0.56 / 6)).toFixed(1) + "px");
+    };
+    function lapSet(on) {
+      lapHand = on;
+      if (!on && halfFolded()) lapSnooze = true; // put away for this fold
+      pickSide();
+    }
+    lapSw.addEventListener("change", () => lapSet(lapSw.checked));
+    $("lapExit").addEventListener("click", () => {
+      lapSet(false);
+      toast("笔记本模式在「更多」里可以再打开", "ok");
+    });
+    if (navigator.devicePosture && navigator.devicePosture.addEventListener) navigator.devicePosture.addEventListener("change", pickSide);
+    addEventListener("selfrcfold", pickSide);
+
+    // ----- 常用组合键 -----
+    // Shown above the laptop keyboard and in the row over the phone's
+    // keyboard; the list is kept in this browser and can be edited in 更多.
+    const COMBO_DEFAULT = [
+      ["复制", "Ctrl+C"], ["粘贴", "Ctrl+V"], ["剪切", "Ctrl+X"], ["撤销", "Ctrl+Z"], ["重做", "Ctrl+Y"], ["全选", "Ctrl+A"],
+      ["保存", "Ctrl+S"], ["查找", "Ctrl+F"], ["切换窗口", "Alt+Tab"], ["关闭窗口", "Alt+F4"], ["显示桌面", "Win+D"],
+      ["截图", "Win+Shift+S"], ["切换输入法", "Win+Space"], ["任务管理器", "Ctrl+Shift+Esc"], ["锁定电脑", "Win+L"],
+    ];
+    // These the computer does itself (some, like Win+L, Windows will not take as typed keys).
+    const SERVER_COMBO = { "win+l": "lock", "ctrl+alt+del": "cad", "ctrl+alt+delete": "cad", "ctrl+shift+esc": "taskmgr", "win+d": "desktop", "win+e": "explorer" };
+    const KEY_NAMES = {
+      ctrl: "ControlLeft", control: "ControlLeft", shift: "ShiftLeft", alt: "AltLeft", win: "MetaLeft", windows: "MetaLeft",
+      esc: "Escape", escape: "Escape", tab: "Tab", enter: "Enter", space: "Space", "空格": "Space", del: "Delete", delete: "Delete",
+      backspace: "Backspace", home: "Home", end: "End", pgup: "PageUp", pageup: "PageUp", pgdn: "PageDown", pagedown: "PageDown",
+      ins: "Insert", insert: "Insert", up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight",
+      "↑": "ArrowUp", "↓": "ArrowDown", "←": "ArrowLeft", "→": "ArrowRight", prtsc: "PrintScreen", printscreen: "PrintScreen",
+      caps: "CapsLock", capslock: "CapsLock", menu: "ContextMenu",
+    };
+    const tidy = (s) => s.replace(/＋/g, "+").replace(/\s+/g, "");
+    function parseCombo(s) {
+      const parts = tidy(s).split("+").filter(Boolean);
+      if (!parts.length || parts.length > 5) return null;
+      const codes = [];
+      for (const p of parts) {
+        const low = p.toLowerCase();
+        const c = KEY_NAMES[low] || (/^f([1-9]|1[0-2])$/.test(low) ? "F" + low.slice(1) : "") || (p.length === 1 ? codeOf(low) : "");
+        if (!c) return null;
+        codes.push(c);
+      }
+      return codes;
+    }
+    // "ctrl + shift + t" -> "Ctrl+Shift+T", the way it is shown.
+    const SHOW = { ctrl: "Ctrl", control: "Ctrl", shift: "Shift", alt: "Alt", win: "Win", windows: "Win", esc: "Esc", escape: "Esc", del: "Del", delete: "Del", pgup: "PgUp", pageup: "PgUp", pgdn: "PgDn", pagedown: "PgDn", prtsc: "PrtSc", printscreen: "PrtSc", capslock: "Caps", caps: "Caps" };
+    function prettyCombo(s) {
+      return tidy(s).split("+").filter(Boolean).map((p) => {
+        const low = p.toLowerCase();
+        return SHOW[low] || (p.length === 1 || /^f\d+$/.test(low) ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase());
+      }).join("+");
+    }
+    function sendCombo(keys) {
+      dropLatched();
+      const server = SERVER_COMBO[tidy(keys).toLowerCase()];
+      if (server) { send({ t: "combo", k: server }); return; }
+      const codes = parseCombo(keys);
+      if (!codes) return;
+      codes.forEach((c) => kb(c, true));
+      codes.slice().reverse().forEach((c) => kb(c, false));
+    }
+    function combos() {
+      try {
+        const v = JSON.parse(load("selfrc.combos") || "null");
+        if (Array.isArray(v)) return v.filter((x) => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string" && parseCombo(x[1]));
+      } catch (e) { /* fall through */ }
+      return COMBO_DEFAULT.slice();
+    }
+    function saveCombos(l) { store("selfrc.combos", JSON.stringify(l)); drawCombos(); }
+    function drawCombos() {
+      const list = combos();
+      [$("lcombos"), $("kcombos")].forEach((box) => {
+        box.textContent = "";
+        list.forEach((c) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = c[0] || c[1];
+          b.title = c[1];
+          b.addEventListener("click", () => sendCombo(c[1]));
+          box.append(b);
+        });
+      });
+      const ul = $("comboList");
+      ul.textContent = "";
+      list.forEach((c, i) => {
+        const row = document.createElement("div");
+        row.className = "row combo-row";
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = c[0] || c[1];
+        const v = document.createElement("span");
+        v.className = "v";
+        v.textContent = c[1];
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn sm del";
+        del.textContent = "删除";
+        del.addEventListener("click", () => { const l = combos(); l.splice(i, 1); saveCombos(l); });
+        row.append(k, v, del);
+        ul.append(row);
+      });
+      if (!list.length) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = '<span class="k" style="color:var(--mute)">一个都没有了，在下面添加</span>';
+        ul.append(row);
+      }
+    }
+    $("comboAdd").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("comboName").value.trim(), keys = prettyCombo($("comboKeys").value);
+      if (!parseCombo(keys)) { toast("看不懂这个组合键，照 Ctrl+Shift+T 这样写", "bad"); return; }
+      const l = combos();
+      l.push([name, keys]);
+      saveCombos(l);
+      $("comboName").value = "";
+      $("comboKeys").value = "";
+      toast("已添加「" + (name || keys) + "」", "ok");
+    });
+    $("comboReset").addEventListener("click", () => { store("selfrc.combos", ""); drawCombos(); toast("已恢复默认的组合键", "ok"); });
+    drawCombos();
+    pickSide();
+
+    // ----- buttons -----
+    $$("[data-combo]").forEach((b) => { b.addEventListener("click", () => { send({ t: "combo", k: b.dataset.combo }); }); });
+    $$("[data-kbd]").forEach((b) => { b.addEventListener("click", () => press(b.dataset.kbd)); });
+  }
 
   // ---------- buttons ----------
   $$("[data-k]").forEach((b) => { b.addEventListener("click", () => send({ t: "key", k: b.dataset.k })); });
@@ -753,7 +1600,7 @@
       const b = e.target.closest("button");
       if (!b) return;
       const v = Number(b.dataset.v);
-      if (send({ t: "tier", v: v })) { want.tier = String(v); setTierUI(v); veil("正在切换到 " + v + "p…"); playing = false; }
+      if (send({ t: "tier", v: v })) { want.tier = String(v); setTierUI(v); veil("正在切换到 " + tierName(v) + "…"); playing = false; }
     });
   });
   $$(".screenOff").forEach((c) => {
@@ -776,7 +1623,7 @@
       e.preventDefault();
       const input = f.querySelector("input");
       if (!input.value) return;
-      if (send({ t: "text", s: input.value })) { input.value = ""; toast("已发送到手机", "ok"); }
+      if (send({ t: "text", s: input.value })) { input.value = ""; toast(DESK ? "已发送到电脑" : "已发送到手机", "ok"); }
       else toast("还没连上", "bad");
     });
   });
@@ -819,6 +1666,7 @@
     "width:calc(env(safe-area-inset-left) + env(safe-area-inset-right));height:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom))";
   document.body.appendChild(saProbe);
   function pickSide() {
+    if (DESK) { pickDock(); return; }
     const r = saProbe.getBoundingClientRect();
     const w = innerWidth - r.width, h = innerHeight - r.height;
     const ar = parseFloat(screen.style.getPropertyValue("--ar")) || 0.45;
@@ -880,5 +1728,6 @@
     el.addEventListener("pointercancel", dragEnd);
   });
 
+  if (DESK) deskInput(); else phoneInput();
   connect();
 })();

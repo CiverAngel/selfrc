@@ -1,4 +1,5 @@
-// Package config holds the settings the owner can change on the phone.
+// Package config holds the settings the owner can change on the phone (or
+// the Windows computer).
 package config
 
 import (
@@ -6,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,28 +19,50 @@ import (
 type Settings struct {
 	Name        string `json:"name"`          // shown in the console; default: phone model
 	Hostname    string `json:"hostname"`      // tailnet name; takes effect after a restart
-	Tier        int    `json:"tier"`          // 120, 240, 360, 480 or 720
+	Tier        int    `json:"tier"`          // one of the profile's tiers (phone: 120, 240, 360, 480 or 720)
 	ScreenOff   bool   `json:"screen_off"`    // turn the display off while someone controls the phone
 	KeepAwake   bool   `json:"keep_awake"`    // hold a kernel wake lock
 	IdleStopSec int    `json:"idle_stop_sec"` // stop capturing this long after the last viewer leaves
 }
 
-// Defaults for a fresh install.
-func Defaults() Settings {
-	return Settings{Tier: 240, ScreenOff: true, KeepAwake: true, IdleStopSec: 60}
+// Profile is what one kind of device allows and starts with.
+type Profile struct {
+	Tiers    []int // the quality levels, smallest first
+	Defaults Settings
 }
+
+// Phone is the profile of the phone module.
+var Phone = Profile{
+	Tiers:    []int{120, 240, 360, 480, 720},
+	Defaults: Settings{Tier: 240, ScreenOff: true, KeepAwake: true, IdleStopSec: 60},
+}
+
+// Desktop is the profile of a Windows computer: bigger pictures, and no
+// screen to turn off or wake lock to hold.
+var Desktop = Profile{
+	Tiers:    []int{360, 480, 720, 1080, 1440, 2160}, // 2160: the screen's own size
+	Defaults: Settings{Tier: 1080, IdleStopSec: 60},
+}
+
+// Defaults for a fresh install of the phone module.
+func Defaults() Settings { return Phone.Defaults }
 
 // Store is safe for concurrent use.
 type Store struct {
 	path string
+	p    Profile
 	mu   sync.Mutex
 	s    Settings
 }
 
-// Open loads path. It always returns a usable store: on error the settings
-// are the defaults and the next Set overwrites the damaged file.
-func Open(path string) (*Store, error) {
-	st := &Store{path: path, s: Defaults()}
+// Open loads path with the phone profile. It always returns a usable store:
+// on error the settings are the defaults and the next Set overwrites the
+// damaged file.
+func Open(path string) (*Store, error) { return OpenProfile(path, Phone) }
+
+// OpenProfile is Open for another kind of device.
+func OpenProfile(path string, p Profile) (*Store, error) {
+	st := &Store{path: path, p: p, s: p.Defaults}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return st, nil
@@ -46,24 +70,30 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return st, err
 	}
-	s := Defaults()
+	s := p.Defaults
 	if err := json.Unmarshal(b, &s); err != nil {
 		return st, fmt.Errorf("%s: %w", path, err)
 	}
-	st.s = s.sanitized()
+	st.s = p.sanitized(s)
 	return st, nil
 }
 
-func (s Settings) sanitized() Settings {
-	switch s.Tier {
-	case 120, 240, 360, 480, 720:
-	default:
-		s.Tier = 240
+func (p Profile) sanitized(s Settings) Settings {
+	if !slices.Contains(p.Tiers, s.Tier) {
+		s.Tier = p.Defaults.Tier
 	}
 	if s.IdleStopSec < 10 || s.IdleStopSec > 3600 {
 		s.IdleStopSec = 60
 	}
 	return s
+}
+
+func (p Profile) tierNames() string {
+	var names []string
+	for _, t := range p.Tiers {
+		names = append(names, strconv.Itoa(t)+"p")
+	}
+	return strings.Join(names, " / ")
 }
 
 // Get returns a copy of the settings.
@@ -101,8 +131,8 @@ func (st *Store) Set(key, value string) error {
 		s.Hostname = value
 	case "tier":
 		n, err := strconv.Atoi(strings.TrimSuffix(value, "p"))
-		if err != nil || (n != 120 && n != 240 && n != 360 && n != 480 && n != 720) {
-			return errors.New("画质只有 120p / 240p / 360p / 480p / 720p")
+		if err != nil || !slices.Contains(st.p.Tiers, n) {
+			return errors.New("画质只有 " + st.p.tierNames())
 		}
 		s.Tier = n
 	case "screen_off", "keep_awake":

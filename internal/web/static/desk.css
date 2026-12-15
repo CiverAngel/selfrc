@@ -1,0 +1,187 @@
+/* 电脑被控端的控制台（desk.html）：在 app.css 之后加载，只写和手机控制台不一样的地方。
+   app.css 是生成的不能手改，所以电脑专用的样式放这里。 */
+
+/* 横的画面：圆角小一点，不然左下角的开始按钮会被切掉 */
+.desk .screen { --r: 10px; aspect-ratio: 16 / 10; }
+/* 本机鼠标在画面上只显示一个小圆点：真正的箭头（带形状）在画面里，由电脑画出来 */
+.desk .screen { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='2.6' fill='%23fff' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E") 6 6, crosshair; }
+
+.desk .hint { margin: 10px 4px 2px; font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
+.desk .sheet .hint { margin: 0 4px; }
+
+/* 手机软键盘的接收框：看不见，但要能拿到焦点 */
+.kbd-sink { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; caret-color: transparent; background: transparent; color: transparent; }
+
+@media (min-width: 761px) {
+  /* 宽屏：画面更大，右栏窄一点 */
+  .desk .con { max-width: 2400px; }
+  .desk .c-body { grid-template-columns: minmax(0, 1fr) 320px; }
+  /* 画面宽 = 画面区高（减去上边距 6、间距 14、底下数字条 32）× 宽高比，但不超过左栏宽 */
+  .desk .screen { flex: none; height: auto; width: min(100%, calc((100dvh - 82px - max(14px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)) - 52px) * var(--ar, 1.6))); }
+  .desk .c-head .fsBtn { margin-left: 2px; }
+}
+@media (min-width: 761px) and (max-width: 1023px) {
+  .desk .c-body { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 760px) {
+  .desk .screen { --r: 8px; }
+  .desk .c-head .fsBtn { display: none; }
+}
+
+/* ========== 铺满模式（body.imm）：远程电脑的页面一直用 ==========
+   画面占满窗口，别的都收起来，只留一条浮动工具栏（.dock）。
+   触屏：工具栏放底下还是右边由 console.js 的 pickDock() 算：哪边画面更大放哪边（横屏手机、Duo 打开）。
+   电脑浏览器：画面贴满窗口不留边，工具栏藏在顶上（「全屏」再把浏览器自己的边框也去掉）。
+   前面加 html body 是为了压过 app.css 手机宽度下的规则。 */
+.dock, .dock-pop, .dock-tab { display: none; }
+.t-only, .tp-only { display: none !important; }
+body.touch .t-only:not(.tp-only), body.touch.tp .tp-only { display: revert !important; }
+body.touch .dock .t-only:not(.tp-only), body.touch.tp .dock .tp-only { display: grid !important; }
+body.touch .f-only { display: none !important; }
+
+html body.imm { --sv: calc(max(8px, env(safe-area-inset-top)) + max(8px, env(safe-area-inset-bottom))); }
+html body.imm.dock-bottom { --sv: calc(max(8px, env(safe-area-inset-top)) + 86px + env(safe-area-inset-bottom)); }
+html body.imm .con { padding: 0; max-width: none; gap: 0; }
+html body.imm :is(.c-head, .c-mtop, .side, .stage-foot, .c-tabs, .ctl-btn, .ctl-tip) { display: none !important; }
+html body.imm .c-body { display: block; }
+html body.imm .stage {
+  position: fixed; inset: 0; z-index: 1; height: auto; min-height: 0; margin: 0; gap: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+html body.imm.dock-bottom .stage { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+html body.imm.dock-side .stage { padding-right: calc(88px + env(safe-area-inset-right)); }
+html body.imm .screen { --r: 8px; flex: none; height: auto; margin: 0; width: min(100%, calc((100dvh - var(--sv)) * var(--ar, 1.6))); }
+/* 电脑浏览器：一点边都不留 */
+html body.imm:not(.touch) .stage { padding: 0; }
+html body.imm:not(.touch) .screen { --r: 0px; width: min(100vw, calc(100dvh * var(--ar, 1.6))); box-shadow: none; }
+html.sq body.imm:not(.touch) .screen > :is(video, canvas, .veil) { clip-path: none; }
+html.sq body.imm:not(.touch) .screen::after { display: none; }
+
+/* 浮动工具栏：和底栏一样的胶囊（66 高、内边距 5 → 56 高的按钮） */
+html body.imm .dock {
+  display: flex; position: fixed; z-index: 20; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  height: 66px; padding: 5px; border-radius: 999px; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+.dock button { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 54px; padding: 0 7px; border-radius: 999px; color: var(--ink2); font-size: 11px; font-weight: 500; white-space: nowrap; transition: background .2s; }
+.dock button:active, .dock button.down { background: var(--fill-2); }
+.dock button.on { background: var(--lens); color: var(--ink); font-weight: 700; }
+.dock .dockHide { min-width: 44px; }
+html body.imm.dock-side .dock {
+  flex-direction: column; left: auto; right: calc(10px + env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-50%);
+  width: 66px; height: auto; max-height: calc(100dvh - 20px); overflow-y: auto; scrollbar-width: none;
+}
+html body.imm.dock-side .dock button { min-width: 0; min-height: 46px; padding: 0; flex: none; }
+/* 竖着的工具栏：「收起」只留箭头，七个按钮在横拿的手机上也放得下 */
+html body.imm.dock-side .dock .dockHide { min-height: 34px; }
+html body.imm.dock-side .dock .dockHide .lbl { display: none; }
+/* 收起后只剩一个圆按钮（和手机控制台右下角的一样：深色玻璃 + 白图标，压在任何画面上都看得清） */
+html body.imm.dock-off .dock { display: none; }
+html body.imm.dock-off .dock-pop {
+  display: grid; place-items: center; position: fixed; z-index: 21; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+  width: 46px; height: 46px; border-radius: 50%; color: #fff; background: rgba(24, 24, 30, .56);
+  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .32), 0 6px 18px -4px rgba(0, 0, 0, .5); transition: transform .2s var(--ease);
+}
+.dock-pop:active { transform: scale(.92); }
+.dock-pop .i { stroke-width: 2; }
+/* 电脑浏览器：工具栏藏在顶上，鼠标碰到窗口最上沿、或者点顶上那个小把手才滑下来 */
+html body.imm:not(.touch) .dock { top: 10px; bottom: auto; transform: translate(-50%, calc(-100% - 24px)); transition: transform .4s var(--ease); }
+html body.imm:not(.touch) .dock.show { transform: translate(-50%, 0); }
+html body.imm:not(.touch) .dock button { min-width: 64px; }
+html body.imm:not(.touch) .dock-tab {
+  display: grid; place-items: center; position: fixed; z-index: 19; top: 4px; left: 50%; transform: translateX(-50%);
+  width: 56px; height: 20px; border-radius: 999px; color: #fff; background: rgba(24, 24, 30, .5);
+  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .3), 0 4px 12px -4px rgba(0, 0, 0, .5); transition: transform .3s var(--ease);
+}
+html body.imm:not(.touch) .dock.show ~ .dock-tab { transform: translate(-50%, -40px); }
+.dock-tab .i { width: 16px; height: 16px; stroke-width: 2.2; }
+
+/* 虚拟鼠标的箭头：本机马上画出来，不等电脑的画面传回来 */
+.vcur { position: absolute; z-index: 2; left: 50%; top: 50%; width: 22px; height: 22px; margin: -2px 0 0 -4px; pointer-events: none; display: none; transition: transform .12s; }
+.vcur svg { width: 100%; height: 100%; fill: #fff; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); }
+body.touch.tp .vcur { display: block; }
+.vcur.hold { transform: scale(1.35); }
+.vcur.hold svg { fill: #ffd60a; }
+
+/* 键盘上方的一排电脑按键 */
+.kbar { display: none; }
+html body.kbd .kbar {
+  display: flex; align-items: center; gap: 6px; position: fixed; z-index: 40; left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right));
+  top: calc(var(--vvt, 0px) + var(--vvh, 100dvh) - 56px); height: 50px; padding: 5px; border-radius: 999px;
+}
+.kscroll { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.kscroll::-webkit-scrollbar { display: none; }
+.kbar button { flex: none; height: 40px; min-width: 44px; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: 14px; font-weight: 600; }
+.kbar button.on { background: var(--pri); color: var(--pri-ink); }
+.kbar .kdone { background: var(--pri); color: var(--pri-ink); }
+/* 键盘打开时：画面贴上边，高度只算键盘上面露出来的那一块 */
+html body.imm.kbd .dock, html body.imm.kbd .dock-pop { display: none; }
+html body.imm.kbd .stage { bottom: auto; height: calc(var(--vvh, 100dvh) - 56px); justify-content: flex-start; padding-right: max(8px, env(safe-area-inset-right)); padding-bottom: 8px; } /* .stage 是竖排的 flex：上下靠 justify-content */
+html body.imm.kbd .screen { width: min(100%, calc((var(--vvh, 100dvh) - 72px - env(safe-area-inset-top)) * var(--ar, 1.6))); }
+.desk .hint b { color: var(--ink); }
+.desk a.row { color: inherit; text-decoration: none; }
+
+/* ========== 笔记本模式（body.laptop）：上半画面，下半电脑键盘 + 触控板 ==========
+   折叠屏竖着半折（苹果叫 laptop pose）时自动打开，折缝的位置由 console.js 写进
+   --lap-top（画面区的高度）和 --lap-bot（键盘区从哪开始）；手动打开就按画面比例分。
+   --kh 是一排键的高度，也由 console.js 按下半屏的高度算。 */
+.lap { display: none; }
+html body.imm.laptop .stage { bottom: auto; height: var(--lap-top, 50dvh); padding-bottom: 6px; }
+html body.imm.laptop .screen { width: min(100%, calc((var(--lap-top, 50dvh) - max(8px, env(safe-area-inset-top)) - 6px) * var(--ar, 1.6))); }
+html body.imm.laptop :is(.dock, .dock-pop, .kbar) { display: none !important; }
+html body.laptop .vcur { display: block; }
+html body.laptop .lap {
+  display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 25; left: 0; right: 0; top: var(--lap-bot, 50dvh); bottom: 0;
+  padding: 8px max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  border-radius: 22px 22px 0 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.lcombos { flex: none; display: flex; gap: 6px; height: 30px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.lcombos::-webkit-scrollbar { display: none; }
+.lcombos button, .kcombos button { flex: none; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lcombos button:active, .kcombos button:active { background: var(--fill-2); }
+.kcombos { display: contents; }
+.lkeys { flex: none; display: flex; flex-direction: column; gap: var(--kg, 4px); }
+.lrow { display: flex; gap: var(--kg, 4px); height: var(--kh, 40px); }
+.lk {
+  position: relative; flex: var(--w, 1) 1 0; min-width: 0; display: grid; place-items: center; padding: 0;
+  border-radius: 7px; background: var(--raise); color: var(--ink); font-size: 15px; font-weight: 500; line-height: 1;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .22); touch-action: none; transition: background .08s;
+}
+html[data-theme="dark"] .lk { box-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+.lk.fn { background: var(--fill-2); font-size: 12px; font-weight: 600; color: var(--ink2); }
+.lk.sm { font-size: 10px; }
+.lk small { position: absolute; top: 2px; left: 0; right: 0; font-size: 9px; color: var(--mute); }
+.lk.tall small + span { margin-top: 8px; }
+.lk.down { background: var(--fill-2); transform: translateY(1px); box-shadow: none; }
+.lk.on { background: var(--pri); color: var(--pri-ink); }
+.lk.on small { color: inherit; opacity: .7; }
+.lud { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lud .lk { flex: 1 1 0; border-radius: 5px; font-size: 10px; }
+.lpad-row { flex: 1; min-height: 72px; display: flex; gap: 6px; }
+.lside { flex: none; display: grid; align-content: center; }
+.lbtn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; background: var(--fill); color: var(--ink2); }
+.lbtn:active { background: var(--fill-2); }
+.lpad { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 16px; background: var(--fill); overflow: hidden; box-shadow: inset 0 0 0 .5px var(--line); }
+.lpad-area { flex: 1; touch-action: none; }
+.lpad-btns { flex: none; display: flex; height: 30px; border-top: 1px solid var(--line); }
+.lpad-btns button { flex: 1; touch-action: none; }
+.lpad-btns button + button { border-left: 1px solid var(--line); }
+.lpad-btns button.down { background: var(--fill-2); }
+/* 窄的手机：键缝窄一点，字小一点 */
+@media (max-width: 480px) {
+  .lap { --kg: 3px; }
+  .lk { font-size: 13px; border-radius: 5px; }
+  .lk.fn { font-size: 10px; }
+  .lk small { font-size: 8px; }
+}
+
+/* 常用组合键的编辑 */
+.desk .glabel { margin: 4px 0 -6px 16px; font-size: 13px; font-weight: 500; color: var(--mute); }
+.combo-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.combo-add .inp { flex: 1 1 140px; min-width: 0; }
+.combo-row .v { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.combo-row .del { flex: none; min-height: 32px; padding: 0 12px; font-size: 13px; color: var(--bad); }
+.linkish { margin-left: 6px; padding: 0; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.lk.space span { font-size: 10px; font-weight: 500; color: var(--mute); }

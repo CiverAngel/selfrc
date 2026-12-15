@@ -122,9 +122,9 @@ func (p phonePrefs) clean() (phonePrefs, error) {
 		return p, fmt.Errorf("备注最多 %d 个字", maxNote)
 	}
 	switch p.Tier {
-	case 0, 120, 240, 360, 480, 720:
+	case 0, 120, 240, 360, 480, 720, 1080, 1440, 2160: // the last three: computers
 	default:
-		return p, errors.New("画质只有 120p / 240p / 360p / 480p / 720p")
+		return p, errors.New("画质只有 120p 到 720p（电脑还有 1080p、1440p、原画）")
 	}
 	return p, nil
 }
@@ -156,9 +156,10 @@ func bit(b bool) string {
 	return "0"
 }
 
-// phoneInfo is what a phone says about itself on /api/me.
+// phoneInfo is what a device says about itself on /api/me.
 type phoneInfo struct {
 	Asked   bool   `json:"asked,omitempty"`    // we got an answer (old modules send no version)
+	Kind    string `json:"kind,omitempty"`     // "desktop" for a computer, "" for a phone
 	Version string `json:"version,omitempty"`  // module version, e.g. v0.1.13
 	DefTier int    `json:"def_tier,omitempty"` // tier a new session starts with
 	DefOff  *bool  `json:"def_off,omitempty"`  // whether it turns its screen off by itself
@@ -224,6 +225,7 @@ func askPhone(s *tsnet.Server, dns string) (phoneInfo, error) {
 		return phoneInfo{}, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	var me struct {
+		Kind      string `json:"kind"`
 		Version   string `json:"version"`
 		Tier      int    `json:"tier"`
 		ScreenOff *bool  `json:"screen_off"`
@@ -231,7 +233,7 @@ func askPhone(s *tsnet.Server, dns string) (phoneInfo, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&me); err != nil {
 		return phoneInfo{}, err
 	}
-	return phoneInfo{Asked: true, Version: me.Version, DefTier: me.Tier, DefOff: me.ScreenOff}, nil
+	return phoneInfo{Asked: true, Kind: me.Kind, Version: me.Version, DefTier: me.Tier, DefOff: me.ScreenOff}, nil
 }
 
 func server() *tsnet.Server {

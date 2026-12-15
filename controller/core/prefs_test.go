@@ -32,7 +32,7 @@ func TestPrefs(t *testing.T) {
 
 	for _, bad := range []string{
 		`{"note":"x"}`,                      // no device
-		`{"dns":"` + dns + `","tier":1080}`, // no such tier
+		`{"dns":"` + dns + `","tier":1000}`, // no such tier
 		`{"dns":"` + dns + `","note":"` + strings.Repeat("长", 25) + `"}`,
 		`not json`,
 	} {

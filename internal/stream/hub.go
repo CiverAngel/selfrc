@@ -8,6 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,8 +64,11 @@ type Config struct {
 	ScreenSize func() (w, h int, err error)
 	// Defaults are read every time a session starts.
 	Defaults func() (tier int, screenOff bool, idle time.Duration)
-	// Start replaces scrcpy.Start in tests.
+	// Start replaces scrcpy.Start: tests, and the Windows host (which shares
+	// its desktop through the same options).
 	Start func(context.Context, scrcpy.Options) (Session, error)
+	// Tiers replaces the phone tiers (a computer screen wants bigger ones).
+	Tiers map[int]Tier
 
 	Logf func(format string, args ...any)
 }
@@ -124,6 +130,9 @@ func New(cfg Config) *Hub {
 	if cfg.Start == nil {
 		cfg.Start = func(ctx context.Context, o scrcpy.Options) (Session, error) { return scrcpy.Start(ctx, o) }
 	}
+	if cfg.Tiers == nil {
+		cfg.Tiers = Tiers
+	}
 	now := time.Now()
 	return &Hub{cfg: cfg, kick: make(chan struct{}, 1), viewers: map[*Viewer]struct{}{}, state: "idle", epoch: now, statsWindowFrom: now}
 }
@@ -152,7 +161,7 @@ func (h *Hub) JoinWith(p Prefs) *Viewer {
 	var restart Session // a session still idling from the last viewer
 	power := false
 	if first {
-		if _, ok := Tiers[p.Tier]; ok && p.Tier != h.tier {
+		if _, ok := h.cfg.Tiers[p.Tier]; ok && p.Tier != h.tier {
 			h.tier, h.bump = p.Tier, 0
 			restart = h.sess
 		}
@@ -277,10 +286,13 @@ func (h *Hub) wake() {
 
 func (h *Hub) options() (scrcpy.Options, error) {
 	h.mu.Lock()
-	tier, bump := Tiers[h.tier], h.bump
+	tier, bump := h.cfg.Tiers[h.tier], h.bump
 	h.mu.Unlock()
 	if tier.Short == 0 {
-		tier = Tiers[240]
+		tier = h.cfg.Tiers[240]
+		if tier.Short == 0 {
+			tier = h.cfg.Tiers[TierNames(h.cfg.Tiers)[0]] // the smallest
+		}
 	}
 	w, hh, err := h.cfg.ScreenSize()
 	if err != nil || w <= 0 || hh <= 0 {
@@ -606,6 +618,10 @@ func (h *Hub) Text(s string) error {
 	return h.send(scrcpy.SetClipboard(seq, s, true))
 }
 
+// Raw sends a control message as it is (the desktop ones from
+// internal/desktop).
+func (h *Hub) Raw(msg []byte) error { return h.send(msg) }
+
 // Simple sends a payload-less control message (panels, rotate).
 func (h *Hub) Simple(typ byte) error { return h.send(scrcpy.Simple(typ)) }
 
@@ -617,10 +633,24 @@ func (h *Hub) SetScreenOff(off bool) error {
 	return h.send(scrcpy.SetDisplayPower(!off))
 }
 
+// TierNames lists the short sides of a tier table, smallest first.
+func TierNames(tiers map[int]Tier) []int {
+	out := make([]int, 0, len(tiers))
+	for k := range tiers {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // SetTier switches quality; the session restarts with the new size.
 func (h *Hub) SetTier(t int) error {
-	if _, ok := Tiers[t]; !ok {
-		return errors.New("只有 120p / 240p / 360p / 480p / 720p")
+	if _, ok := h.cfg.Tiers[t]; !ok {
+		var names []string
+		for _, n := range TierNames(h.cfg.Tiers) {
+			names = append(names, strconv.Itoa(n)+"p")
+		}
+		return errors.New("只有 " + strings.Join(names, " / "))
 	}
 	h.mu.Lock()
 	if h.tier == t {

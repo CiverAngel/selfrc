@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>SelfRC</title>
+<script src="/static/theme.js"></script>
+<script src="/static/squircle.js" defer></script>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/desk.css">
+</head>
+<body class="desk">
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="i-tier" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3.2"/><path d="M7 9.2v5.6M10.2 9.2v5.6M7 12h3.2M13.4 9.2v5.6h1.4a2.8 2.8 0 0 0 0-5.6z"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.3"/><rect x="13" y="4.5" width="6.5" height="6.5" rx="1.3"/><rect x="4.5" y="13" width="6.5" height="6.5" rx="1.3"/><rect x="13" y="13" width="6.5" height="6.5" rx="1.3"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><rect x="3.5" y="8" width="13" height="11" rx="2.2"/><path d="M8 4.5h10.3a2.2 2.2 0 0 1 2.2 2.2V15"/></symbol>
+  <symbol id="i-cad" viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.3c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.2z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-taskmgr" viewBox="0 0 24 24"><path d="M3 12.5h4l2.5-6 5 12 2.5-6h4"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><path d="M4.5 19.5h15"/><path d="M12 4.5v10M7.5 10.5l4.5 4.5 4.5-4.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-esc" viewBox="0 0 24 24"><path d="M10 5H6.5a2 2 0 0 0-2 2v10.5a2 2 0 0 0 2 2H17a2 2 0 0 0 2-2V14"/><path d="M12.5 11.5 19.5 4.5M14.5 4.5h5v5"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 6.5v3"/></symbol>
+  <symbol id="i-mleft" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 3v7.5H6.5"/><path d="M9.2 5.6v2.6"/></symbol>
+  <symbol id="i-mright" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 3v7.5h5.5"/><path d="M14.8 5.6v2.6"/></symbol>
+  <symbol id="i-tap" viewBox="0 0 24 24"><path d="M9.5 11V5.5a1.6 1.6 0 0 1 3.2 0V11l3.6.7a2.5 2.5 0 0 1 2 2.8l-.7 4.3a2 2 0 0 1-2 1.7h-5a2 2 0 0 1-1.6-.8L5.5 15a1.6 1.6 0 0 1 2.4-2.1l1.6 1.6"/></symbol>
+  <symbol id="i-exit-full" viewBox="0 0 24 24"><path d="M9 4.5V9H4.5M15 4.5V9h4.5M9 19.5V15H4.5M15 19.5V15h4.5"/></symbol>
+  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
+</svg>
+
+<div class="amb amb-video" aria-hidden="true"><canvas id="amb" width="48" height="30"></canvas></div>
+
+<div class="con">
+  <header class="c-head frost">
+    <a class="ibtn app-back" href="/__selfrc_leave" aria-label="返回设备列表" hidden><svg class="i"><use href="#i-left"/></svg></a><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><span class="name" data-bind="device">电脑</span>
+    <div class="chips"><span class="chip dim" data-bind="route">连接中</span><span class="chip plain mono" data-bind="battery" hidden></span></div>
+    <div class="seg tierSeg" role="group" aria-label="画质"><button data-v="360">360p</button><button data-v="480">480p</button><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="1440">1440p</button><button data-v="2160">原画</button></div>
+    <button class="ibtn fsBtn" aria-label="全屏"><svg class="i"><use href="#i-full"/></svg></button>
+    <button class="ibtn theme-btn" aria-label="切换深色"><svg class="i i-moon"><use href="#i-moon"/></svg><svg class="i i-sun"><use href="#i-sun"/></svg></button>
+  </header>
+  <div class="c-mtop"><a class="ibtn app-back" href="/__selfrc_leave" aria-label="返回设备列表" hidden><svg class="i"><use href="#i-left"/></svg></a><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><b data-bind="device">电脑</b><span class="chip" data-bind="route">连接中</span></div>
+
+  <div class="c-body">
+    <div class="stage">
+      <div class="screen" id="screen" tabindex="0" aria-label="电脑画面：鼠标、键盘直接操作">
+        <video id="video" muted playsinline autoplay disablepictureinpicture></video>
+        <canvas id="wcv" hidden></canvas>
+        <i class="vcur" id="vcur" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 2.8v16.6l4.3-4.1 2.9 6.6 2.9-1.3-2.9-6.5h6z"/></svg></i>
+        <div class="veil" id="veil"><span><i class="spin"></i><b id="veilText">正在连接电脑…</b></span></div>
+      </div>
+      <div class="stage-foot frost bar mono"><span data-bind="size">—</span><span data-bind="fps">—</span><span data-bind="kbps">—</span><span data-bind="rtt">—</span></div>
+    </div>
+
+    <aside class="side">
+      <section class="panel frost">
+        <h3>快捷键</h3>
+        <div class="keys">
+          <button class="key" data-combo="cad"><svg class="i"><use href="#i-cad"/></svg>Ctrl+Alt+Del</button>
+          <button class="key" data-combo="win"><svg class="i"><use href="#i-start"/></svg>开始菜单</button>
+          <button class="key" data-combo="alttab"><svg class="i"><use href="#i-switch"/></svg>切换窗口</button>
+          <button class="key" data-combo="taskmgr"><svg class="i"><use href="#i-taskmgr"/></svg>任务管理器</button>
+          <button class="key" data-combo="desktop"><svg class="i"><use href="#i-desktop"/></svg>显示桌面</button>
+          <button class="key" data-combo="explorer"><svg class="i"><use href="#i-folder"/></svg>文件</button>
+          <button class="key" data-combo="lock"><svg class="i"><use href="#i-lock"/></svg>锁定电脑</button>
+          <button class="key" data-kbd="Escape"><svg class="i"><use href="#i-esc"/></svg>Esc</button>
+          <button class="key fsBtn"><svg class="i"><use href="#i-full"/></svg>全屏</button>
+        </div>
+      </section>
+      <section class="panel frost">
+        <h3>输入文字</h3>
+        <form class="type-row typeForm"><input class="inp pill" placeholder="发到电脑当前输入框" maxlength="4000" enterkeyhint="send"><button class="btn pri" type="submit">发送</button></form>
+      </section>
+      <section class="panel frost">
+        <h3>操作</h3>
+        <div class="srow"><span>显示点击位置</span><label class="sw"><input type="checkbox" class="showTaps" checked><span></span></label></div>
+        <p class="hint">点画面后键盘直接打到电脑上。浏览器自己占用的组合键（比如 Alt+Tab、Win）用上面的按钮，或者点全屏。</p>
+      </section>
+      <section class="panel frost">
+        <h3>本次连接<button class="btn sm logoutBtn">退出</button></h3>
+        <dl class="stats"><dt>从这台设备</dt><dd data-bind="node">—</dd><dt>已连接</dt><dd class="mono" data-bind="since">—</dd><dt>SelfRC</dt><dd class="mono" data-bind="version">—</dd></dl>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<input class="kbd-sink" id="kbd" aria-label="打字到电脑" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="enter">
+
+<nav class="tabbar c-tabs frost bar" aria-label="电脑按键">
+  <button class="kbdBtn"><svg class="i"><use href="#i-kbd"/></svg>键盘</button>
+  <button data-combo="win"><svg class="i"><use href="#i-start"/></svg>开始</button>
+  <button data-combo="alttab"><svg class="i"><use href="#i-switch"/></svg>切换窗口</button>
+  <button id="tierBtn" aria-label="画质"><svg class="i"><use href="#i-tier"/></svg><span data-bind="tier">画质</span></button>
+  <button id="moreBtn"><svg class="i"><use href="#i-more"/></svg>更多</button>
+</nav>
+<nav class="dock frost bar" id="dock" aria-label="工具栏">
+  <button class="t-only tp-only" data-mbtn="1"><svg class="i"><use href="#i-mleft"/></svg>左键</button>
+  <button class="t-only tp-only" data-mbtn="3"><svg class="i"><use href="#i-mright"/></svg>右键</button>
+  <button class="t-only kbdBtn"><svg class="i"><use href="#i-kbd"/></svg>键盘</button>
+  <button class="t-only modeBtn"><svg class="i"><use class="modeIcon" href="#i-tap"/></svg><span class="modeName">直接点</span></button>
+  <button class="f-only" data-combo="cad"><svg class="i"><use href="#i-cad"/></svg>Ctrl+Alt+Del</button>
+  <button class="f-only" data-combo="win"><svg class="i"><use href="#i-start"/></svg>开始</button>
+  <button class="f-only" data-combo="alttab"><svg class="i"><use href="#i-switch"/></svg>切换窗口</button>
+  <button class="fsBtn"><svg class="i"><use class="fsIcon" href="#i-full"/></svg><span class="fsName">全屏</span></button>
+  <button class="sheetBtn"><svg class="i"><use href="#i-more"/></svg>更多</button>
+  <button class="t-only dockHide" aria-label="收起工具栏"><svg class="i"><use href="#i-down"/></svg><span class="lbl">收起</span></button>
+</nav>
+<button class="dock-pop" id="dockPop" aria-label="显示工具栏"><svg class="i"><use href="#i-up"/></svg></button>
+<button class="dock-tab" id="dockTab" aria-label="显示工具栏"><svg class="i"><use href="#i-down"/></svg></button>
+<div class="kbar frost bar" id="kbar" role="toolbar" aria-label="电脑按键" hidden>
+  <div class="kscroll">
+    <button data-mod="ControlLeft">Ctrl</button><button data-mod="AltLeft">Alt</button><button data-mod="ShiftLeft">Shift</button><button data-mod="MetaLeft">Win</button>
+    <button data-key="Escape">Esc</button><button data-key="Tab">Tab</button>
+    <button data-key="ArrowLeft" aria-label="左">←</button><button data-key="ArrowUp" aria-label="上">↑</button><button data-key="ArrowDown" aria-label="下">↓</button><button data-key="ArrowRight" aria-label="右">→</button>
+    <button data-key="Delete">Del</button><button data-key="Home">Home</button><button data-key="End">End</button><button data-key="PageUp">PgUp</button><button data-key="PageDown">PgDn</button>
+    <button data-key="F1">F1</button><button data-key="F2">F2</button><button data-key="F3">F3</button><button data-key="F4">F4</button><button data-key="F5">F5</button><button data-key="F6">F6</button>
+    <button data-key="F7">F7</button><button data-key="F8">F8</button><button data-key="F9">F9</button><button data-key="F10">F10</button><button data-key="F11">F11</button><button data-key="F12">F12</button>
+    <span class="kcombos" id="kcombos"></span>
+  </div>
+  <button class="kdone" id="kdone">完成</button>
+</div>
+<section class="lap bar" id="lap" aria-label="笔记本模式：键盘和触控板" hidden>
+  <div class="lcombos" id="lcombos"></div>
+  <div class="lkeys" id="lkeys"></div>
+  <div class="lpad-row">
+    <div class="lside"><button class="lbtn sheetBtn" aria-label="更多"><svg class="i"><use href="#i-more"/></svg></button></div>
+    <div class="lpad">
+      <div class="lpad-area" id="lpad"></div>
+      <div class="lpad-btns"><button data-mbtn="1" aria-label="左键"></button><button data-mbtn="3" aria-label="右键"></button></div>
+    </div>
+    <div class="lside"><button class="lbtn" id="lapExit" aria-label="退出笔记本模式"><svg class="i"><use href="#i-down"/></svg></button></div>
+  </div>
+</section>
+<button class="ctl-btn" id="ctlBtn" aria-label="显示画质和更多"><svg class="i"><use href="#i-up"/></svg></button>
+<div class="ctl-tip" id="ctlTip" aria-hidden="true">画质和更多在这里</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet frost bar" id="sheet" role="dialog" aria-label="更多" aria-modal="true">
+  <div class="grab" id="grab"></div>
+  <div class="sheet-h" id="sheetHead"><h3>更多</h3><button class="btn sm" id="sheetClose">关闭</button></div>
+  <div class="stack-14">
+    <div class="seg full tierSeg" role="group" aria-label="画质"><button data-v="360">360p</button><button data-v="480">480p</button><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="1440">1440p</button><button data-v="2160">原画</button></div>
+    <div class="keys">
+      <button class="key" data-combo="cad"><svg class="i"><use href="#i-cad"/></svg>Ctrl+Alt+Del</button>
+      <button class="key" data-combo="taskmgr"><svg class="i"><use href="#i-taskmgr"/></svg>任务管理器</button>
+      <button class="key" data-combo="desktop"><svg class="i"><use href="#i-desktop"/></svg>显示桌面</button>
+      <button class="key" data-combo="explorer"><svg class="i"><use href="#i-folder"/></svg>文件</button>
+      <button class="key" data-combo="lock"><svg class="i"><use href="#i-lock"/></svg>锁定电脑</button>
+      <button class="key" data-kbd="Escape"><svg class="i"><use href="#i-esc"/></svg>Esc</button>
+    </div>
+    <form class="type-row typeForm"><input class="inp pill" placeholder="发到电脑当前输入框" maxlength="4000" enterkeyhint="send"><button class="btn pri" type="submit">发送</button></form>
+    <p class="hint t-only"><b>直接点</b>：点一下 = 左键，按住不动 = 右键，拖动 = 按住左键拖。<br><b>虚拟鼠标</b>：手指滑动移动箭头，点一下 = 左键，按住一下再滑 = 拖动，按住松开 = 右键。<br>两种都可以：两指上下滑 = 滚轮，两指点一下 = 右键。</p>
+    <div class="group inset t-only">
+      <div class="row"><span class="k">笔记本模式</span><label class="sw"><input type="checkbox" id="lapSw"><span></span></label></div>
+    </div>
+    <p class="hint t-only">上半是画面，下半是电脑键盘和触控板。折叠屏手机竖着半折起来会自动打开。组合键：按住 Ctrl 再点字母，或者先点一下 Ctrl 再点字母。</p>
+    <h4 class="glabel">常用组合键</h4>
+    <div class="group inset" id="comboList"></div>
+    <form class="combo-add" id="comboAdd">
+      <input class="inp pill" id="comboName" placeholder="名字，比如 重开标签页" maxlength="12">
+      <input class="inp pill mono" id="comboKeys" placeholder="Ctrl+Shift+T" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <button class="btn pri" type="submit">添加</button>
+    </form>
+    <p class="hint">会显示在笔记本模式的键盘上面和手机键盘上面那一排，只存在这台设备上。<button class="linkish" id="comboReset" type="button">恢复默认</button></p>
+    <div class="group inset">
+      <div class="row"><span class="k">显示点击位置</span><label class="sw"><input type="checkbox" class="showTaps" checked><span></span></label></div>
+      <div class="row"><span class="k">深色模式</span><label class="sw"><input type="checkbox" id="darkSw"><span></span></label></div>
+      <button class="row fsRow"><span class="k fsName">全屏</span></button>
+      <div class="row"><span class="k">线路</span><span class="v" data-bind="route">—</span></div>
+      <div class="row"><span class="k">画面延迟</span><span class="v mono" data-bind="rtt">—</span></div>
+      <div class="row"><span class="k">SelfRC</span><span class="v mono" data-bind="version">—</span></div>
+      <a class="row app-only" href="/__selfrc_leave" hidden><span class="k">返回设备列表</span></a>
+      <button class="row danger logoutBtn"><span class="k">退出</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast frost bar" id="toast" role="status" aria-live="polite"><span class="ic"></span><span class="tx"></span></div>
+<script src="/static/console.js"></script>
+</body>
+</html>

@@ -127,6 +127,8 @@
   // its settings.
   let devs = [];
   const label = (d) => d.note || d.title;
+  // Computers (SelfRC for Windows) call themselves selfrc-desktop-… until they answer /api/me.
+  const isPC = (d) => d.kind === "desktop" || /^selfrc-desktop-/.test(d.name || "");
   function status(d) { return d.online ? "在线" : d.last_seen ? ago(d.last_seen) : "离线"; }
   const ver = (v) => v ? (/^\d/.test(v) ? "v" + v : v) : ""; // the module says "0.1.13" (or "dev")
   function version(d) { return ver(d.version) || (d.asked ? "较旧（没有版本号）" : d.online ? "正在读取…" : "—"); }
@@ -143,7 +145,7 @@
       return `
       <div class="row ${d.online ? "on" : "off"}${busy.includes(d.dns) ? " busy" : ""}" role="listitem" data-i="${i}" data-dns="${esc(d.dns)}">
         <button class="hit" type="button">
-          <span class="ri"><svg class="i"><use href="#i-phone"/></svg></span>
+          <span class="ri"><svg class="i"><use href="#i-${isPC(d) ? "pc" : "phone"}"/></svg></span>
           <span class="t"><span class="name">${esc(label(d))}</span>
             <span class="sub"><span class="dot"></span><span>${status(d)}</span>${meta ? `<span class="meta">· ${esc(meta)}</span>` : ""}</span></span>
           <span class="spin ink" aria-hidden="true"></span>
@@ -192,6 +194,10 @@
     $("sModel").textContent = d.title;
     $("sVer").textContent = version(d);
   }
+  const TIERS = { phone: [120, 240, 360, 480, 720], pc: [360, 480, 720, 1080, 1440, 2160] };
+  function drawTierSeg(pc) {
+    $("sTier").innerHTML = TIERS[pc ? "pc" : "phone"].map((v) => `<button type="button" data-v="${v}">${v === 2160 ? "原画" : v + "p"}</button>`).join("");
+  }
   function setTierSeg(v) {
     $("sTier").querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === v));
   }
@@ -206,9 +212,14 @@
     $("sTitle").textContent = label(d);
     $("sNote").value = d.note || "";
     $("sNote").placeholder = d.title;
+    const pc = isPC(d);
+    $("sOffRow").hidden = pc; // a computer has no screen to turn off
+    $("sAboutH").textContent = pc ? "关于这台电脑" : "关于这台手机";
+    $("sVerK").textContent = pc ? "SelfRC 版本" : "远控模块";
     $("sOff").checked = typeof d.off === "boolean" ? d.off : typeof d.def_off === "boolean" ? d.def_off : true;
     $("sTaps").checked = d.taps !== false;
-    setTierSeg(d.tier || d.def_tier || 240);
+    drawTierSeg(pc);
+    setTierSeg(d.tier || d.def_tier || (pc ? 1080 : 240));
     fillAbout(d);
     sheet.style.transform = "";
     sheet.scrollTop = 0;
@@ -329,6 +340,7 @@
     const devices = q.get("demo") === "empty" ? [] : [
       { name: "selfrc-pixel-8", title: "Pixel 8", dns: "selfrc-pixel-8.example.ts.net", ip: "100.64.0.2", online: true, note: "客厅", tier: 480, asked: true, version: "0.1.13", def_tier: 240, def_off: true },
       { name: "selfrc-galaxy-s23", title: "Galaxy S23", dns: "selfrc-galaxy-s23.example.ts.net", ip: "100.64.0.4", online: true, asked: true, version: "0.1.13", def_tier: 240, def_off: true },
+      { name: "selfrc-desktop-study", title: "Desktop Study", dns: "selfrc-desktop-study.example.ts.net", ip: "100.64.0.5", online: true, asked: true, kind: "desktop", version: "0.2.0", def_tier: 1080, def_off: false },
       { name: "selfrc-xiaomi-13", title: "Xiaomi 13", dns: "selfrc-xiaomi-13.example.ts.net", ip: "100.64.0.3", online: false, last_seen: new Date(Date.now() - 3 * 3600e3).toISOString() },
     ];
     if (q.get("demo") === "empty") state = "Running";
